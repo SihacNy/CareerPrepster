@@ -1,0 +1,28 @@
+FROM node:22-slim
+
+# OpenSSL CLI is required for Prisma detection on Debian slim
+RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Copy only root, shared, and backend manifests (exclude frontend completely)
+COPY package*.json ./
+COPY shared/package*.json ./shared/
+COPY backend/package*.json ./backend/
+COPY backend/prisma ./backend/prisma/
+
+RUN npm install --workspace=@careerprepster/shared --workspace=careerprepster-backend
+
+# Copy and build shared library
+COPY shared ./shared/
+RUN npm run build --workspace=@careerprepster/shared
+
+# Copy backend source, generate Prisma client, and compile TypeScript
+COPY backend ./backend/
+WORKDIR /app/backend
+RUN npx prisma generate && npm run build
+
+EXPOSE 5000
+
+CMD ["sh", "-c", "npx prisma db push && npm run start"]
+
