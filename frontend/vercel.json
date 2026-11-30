@@ -1,4 +1,4 @@
 {
+  "installCommand": "cd .. && npm install --workspace=@careerprepster/shared --workspace=careerprepster-frontend",
   "buildCommand": "cd .. && npm run build --workspace=@careerprepster/shared && npm run build --workspace=careerprepster-frontend"
 }
-
