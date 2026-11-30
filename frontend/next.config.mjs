@@ -6,8 +6,9 @@ const nextConfig = {
     serverComponentsExternalPackages: ["pdf-parse", "pdfjs-dist"],
   },
   async rewrites() {
-    const backendUrl =
-      process.env.INTERNAL_API_URL || "http://localhost:5000";
+    const backendUrl = (
+      process.env.INTERNAL_API_URL || "http://localhost:5000"
+    ).replace(/\/+$/, "");
     return [
       {
         source: "/api/:path*",

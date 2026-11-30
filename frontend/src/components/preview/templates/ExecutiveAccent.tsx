@@ -2,10 +2,52 @@
 
 import React from "react";
 import { CVData, getSectionItems, getBulletTexts } from "@/types/cv";
-import { FormattedText } from "@/lib/formatText";
+import { FormattedText, ensureUrlProtocol, formatDateRange } from "@/lib/formatText";
 
 interface TemplateProps {
   data: CVData;
+}
+
+function BulletList({ bullets, sectionType }: { bullets: string[]; sectionType?: string }) {
+  const validBullets = (bullets || []).filter((b) => typeof b === "string" && b.trim().length > 0);
+  if (validBullets.length === 0) return null;
+
+  const isTwoColumn = sectionType === "EDUCATION" && validBullets.length >= 4;
+
+  if (isTwoColumn) {
+    const mid = Math.ceil(validBullets.length / 2);
+    const left = validBullets.slice(0, mid);
+    const right = validBullets.slice(mid);
+
+    return (
+      <div className="grid grid-cols-2 gap-x-6 mt-1">
+        <ul className="list-disc ml-4 space-y-0.5 text-[11.5px] text-slate-600 leading-relaxed">
+          {left.map((b, i) => (
+            <li key={i}>
+              <FormattedText text={b} />
+            </li>
+          ))}
+        </ul>
+        <ul className="list-disc ml-4 space-y-0.5 text-[11.5px] text-slate-600 leading-relaxed">
+          {right.map((b, i) => (
+            <li key={i + mid}>
+              <FormattedText text={b} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
+  return (
+    <ul className="list-disc ml-4 mt-1 space-y-0.5 text-[11.5px] text-slate-600 leading-relaxed">
+      {validBullets.map((b, i) => (
+        <li key={i}>
+          <FormattedText text={b} />
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export function ExecutiveAccent({ data }: TemplateProps) {
@@ -34,14 +76,14 @@ export function ExecutiveAccent({ data }: TemplateProps) {
     : "CV";
 
   // Build clean contact items list with pipe separators (all in unified sans-serif)
-  const contactItems: string[] = [
-    personalInfo.email,
-    personalInfo.phone,
-    personalInfo.location,
-    personalInfo.linkedinUrl ? personalInfo.linkedinUrl.replace(/^https?:\/\/(www\.)?/, "") : "",
-    personalInfo.portfolioUrl ? personalInfo.portfolioUrl.replace(/^https?:\/\/(www\.)?/, "") : "",
-    personalInfo.githubUrl ? personalInfo.githubUrl.replace(/^https?:\/\/(www\.)?/, "") : "",
-  ].filter(Boolean) as string[];
+  const contactEntries: { text: string; href?: string }[] = [
+    personalInfo.email ? { text: personalInfo.email, href: `mailto:${personalInfo.email}` } : null,
+    personalInfo.phone ? { text: personalInfo.phone, href: `tel:${personalInfo.phone}` } : null,
+    personalInfo.location ? { text: personalInfo.location } : null,
+    personalInfo.linkedinUrl ? { text: personalInfo.linkedinUrl.replace(/^https?:\/\/(www\.)?/, ""), href: ensureUrlProtocol(personalInfo.linkedinUrl) } : null,
+    personalInfo.portfolioUrl ? { text: personalInfo.portfolioUrl.replace(/^https?:\/\/(www\.)?/, ""), href: ensureUrlProtocol(personalInfo.portfolioUrl) } : null,
+    personalInfo.githubUrl ? { text: personalInfo.githubUrl.replace(/^https?:\/\/(www\.)?/, ""), href: ensureUrlProtocol(personalInfo.githubUrl) } : null,
+  ].filter(Boolean) as { text: string; href?: string }[];
 
   return (
     <div className="w-full bg-white text-slate-900 p-8 sm:p-10 font-sans leading-normal text-[12px] shadow-sm max-w-[794px] mx-auto min-h-[1123px]">
@@ -95,14 +137,26 @@ export function ExecutiveAccent({ data }: TemplateProps) {
           />
 
           {/* Pipe-separated contact items in unified sans-serif */}
-          {contactItems.length > 0 && (
+          {contactEntries.length > 0 && (
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-slate-600 font-medium">
-              {contactItems.map((item, idx) => (
+              {contactEntries.map((item, idx) => (
                 <React.Fragment key={idx}>
                   {idx > 0 && (
                     <span className="text-slate-400 font-normal select-none">|</span>
                   )}
-                  <span>{item}</span>
+                  {item.href ? (
+                    <a
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-sky-600 underline transition-colors cursor-pointer"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {item.text}
+                    </a>
+                  ) : (
+                    <span>{item.text}</span>
+                  )}
                 </React.Fragment>
               ))}
             </div>
@@ -154,31 +208,24 @@ export function ExecutiveAccent({ data }: TemplateProps) {
           <div className="space-y-3">
             {education.map((edu) => {
               const bullets = getBulletTexts(edu.bulletPoints);
-              const dateStr = [edu.startDate, edu.isCurrent ? "PRESENT" : edu.endDate]
-                .filter(Boolean)
-                .join(" – ")
-                .toUpperCase();
+              const dateStr = formatDateRange(edu.startDate, edu.isCurrent ? "PRESENT" : edu.endDate).toUpperCase();
+              const institution = edu.subtitle || (edu as any).institution;
+              const degree = edu.title || (edu as any).degree;
+              const mainTitle = institution || degree || "";
+              const subTitle = institution && degree ? degree : "";
 
               return (
                 <div key={edu.id}>
-                  {/* Top Line: Degree | Institution on left, Italic colored date on right */}
+                  {/* Top Line: Institution on left, Italic colored date on right */}
                   <div className="flex justify-between items-baseline">
                     <span className="font-bold text-[12.5px] text-slate-800">
-                      <span>{edu.title || (edu as any).degree || edu.subtitle || (edu as any).institution}</span>
-                      {(edu.title || (edu as any).degree) && (edu.subtitle || (edu as any).institution) && (
-                        <>
-                          <span className="text-slate-400 font-normal mx-1.5 select-none">|</span>
-                          <span className="font-bold text-slate-800">
-                            {edu.subtitle || (edu as any).institution}
-                          </span>
-                        </>
-                      )}
+                      <span>{mainTitle}</span>
                       {edu.location && (
                         <span className="text-slate-500 font-normal text-[11px] ml-1.5">
                           ({edu.location})
                         </span>
                       )}
-                      {edu.gpa && (
+                      {!subTitle && edu.gpa && (
                         <span className="text-slate-500 font-normal text-[11px] ml-1.5">
                           • GPA: {edu.gpa}
                         </span>
@@ -194,16 +241,19 @@ export function ExecutiveAccent({ data }: TemplateProps) {
                     )}
                   </div>
 
-                  {/* Bullet achievements (only if user provided bullets, exactly like Work Experience) */}
-                  {bullets.length > 0 && (
-                    <ul className="list-disc ml-4 mt-1 space-y-0.5 text-[11.5px] text-slate-600 leading-relaxed">
-                      {bullets.map((b, i) => (
-                        <li key={i}>
-                          <FormattedText text={b} />
-                        </li>
-                      ))}
-                    </ul>
+                  {/* Subtitle: Degree / Major */}
+                  {subTitle && (
+                    <div className="text-[11.5px] font-medium text-slate-700 mt-0.5">
+                      <span>{subTitle}</span>
+                      {edu.gpa && (
+                        <span className="text-slate-500 font-normal text-[11px] ml-1.5">
+                          • GPA: {edu.gpa}
+                        </span>
+                      )}
+                    </div>
                   )}
+
+                  <BulletList bullets={bullets} sectionType="EDUCATION" />
                 </div>
               );
             })}
@@ -232,25 +282,19 @@ export function ExecutiveAccent({ data }: TemplateProps) {
           <div className="space-y-3.5">
             {experience.map((exp) => {
               const bullets = getBulletTexts(exp.bulletPoints);
-              const dateStr = [exp.startDate, exp.isCurrent ? "PRESENT" : exp.endDate]
-                .filter(Boolean)
-                .join(" – ")
-                .toUpperCase();
+              const dateStr = formatDateRange(exp.startDate, exp.isCurrent ? "PRESENT" : exp.endDate).toUpperCase();
+
+              const company = exp.subtitle || (exp as any).company;
+              const role = exp.title || (exp as any).role;
+              const mainTitle = company || role || "";
+              const subTitle = company && role ? role : "";
 
               return (
                 <div key={exp.id}>
-                  {/* Top Line: Job Title | Company on left, Italic colored date on right */}
+                  {/* Top Line: Company / Organization on left, Italic colored date on right */}
                   <div className="flex justify-between items-baseline">
                     <span className="font-bold text-[12.5px] text-slate-800">
-                      <span>{exp.title || (exp as any).role}</span>
-                      {(exp.subtitle || (exp as any).company) && (
-                        <>
-                          <span className="text-slate-400 font-normal mx-1.5 select-none">|</span>
-                          <span className="font-bold text-slate-800">
-                            {exp.subtitle || (exp as any).company}
-                          </span>
-                        </>
-                      )}
+                      <span>{mainTitle}</span>
                       {exp.location && (
                         <span className="text-slate-500 font-normal text-[11px] ml-1.5">
                           ({exp.location})
@@ -267,16 +311,19 @@ export function ExecutiveAccent({ data }: TemplateProps) {
                     )}
                   </div>
 
-                  {/* Bullet achievements */}
-                  {bullets.length > 0 && (
-                    <ul className="list-disc ml-4 mt-1 space-y-0.5 text-[11.5px] text-slate-600 leading-relaxed">
-                      {bullets.map((bp, i) => (
-                        <li key={i}>
-                          <FormattedText text={bp} />
-                        </li>
-                      ))}
-                    </ul>
+                  {/* Subtitle: Role / Position */}
+                  {subTitle && (
+                    <div className="text-[11.5px] font-medium text-slate-700 mt-0.5">
+                      <span>{subTitle}</span>
+                    </div>
                   )}
+                  {exp.description && exp.description.trim() && (
+                    <p className="mt-1 text-slate-600 text-[11.5px] leading-relaxed text-justify">
+                      <FormattedText text={exp.description} />
+                    </p>
+                  )}
+
+                  <BulletList bullets={bullets} sectionType="EXPERIENCE" />
                 </div>
               );
             })}
@@ -305,30 +352,13 @@ export function ExecutiveAccent({ data }: TemplateProps) {
           <div className="space-y-3">
             {projects.map((proj) => {
               const bullets = getBulletTexts(proj.bulletPoints);
-              const dateStr = [proj.startDate, proj.endDate]
-                .filter(Boolean)
-                .join(" – ")
-                .toUpperCase();
-              const techList =
-                proj.techStack && proj.techStack.length > 0
-                  ? proj.techStack
-                  : proj.subtitle
-                  ? proj.subtitle.split(",").map((s) => s.trim()).filter(Boolean)
-                  : [];
+              const dateStr = formatDateRange(proj.startDate, proj.endDate).toUpperCase();
 
               return (
                 <div key={proj.id}>
                   <div className="flex justify-between items-baseline">
                     <span className="font-bold text-[12.5px] text-slate-800">
                       <span>{proj.title || (proj as any).name}</span>
-                      {techList.length > 0 && (
-                        <>
-                          <span className="text-slate-400 font-normal mx-1.5 select-none">|</span>
-                          <span className="font-normal text-[11px] text-slate-500">
-                            {techList.join(", ")}
-                          </span>
-                        </>
-                      )}
                     </span>
                     {dateStr && (
                       <span
@@ -342,19 +372,25 @@ export function ExecutiveAccent({ data }: TemplateProps) {
 
                   {(proj.url || (proj as any).linkUrl) && (
                     <div className="text-[10.5px] text-slate-500 mt-0.5">
-                      {proj.url || (proj as any).linkUrl}
+                      <a
+                        href={ensureUrlProtocol(proj.url || (proj as any).linkUrl)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sky-600 hover:text-sky-700 underline transition-colors cursor-pointer"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {proj.url || (proj as any).linkUrl}
+                      </a>
                     </div>
                   )}
 
-                  {bullets.length > 0 && (
-                    <ul className="list-disc ml-4 mt-0.5 space-y-0.5 text-[11.5px] text-slate-600 leading-relaxed">
-                      {bullets.map((bp, i) => (
-                        <li key={i}>
-                          <FormattedText text={bp} />
-                        </li>
-                      ))}
-                    </ul>
+                  {proj.description && proj.description.trim() && (
+                    <p className="mt-1 text-slate-600 text-[11.5px] leading-relaxed text-justify">
+                      <FormattedText text={proj.description} />
+                    </p>
                   )}
+
+                  <BulletList bullets={bullets} sectionType="PROJECTS" />
                 </div>
               );
             })}
@@ -416,38 +452,67 @@ export function ExecutiveAccent({ data }: TemplateProps) {
           <div className="space-y-3">
             {sec.items.map((item) => {
               const bullets = getBulletTexts(item.bulletPoints);
-              const dateStr = [item.startDate, item.isCurrent ? "PRESENT" : item.endDate]
-                .filter(Boolean)
-                .join(" – ")
-                .toUpperCase();
+              const dateStr = formatDateRange(item.startDate, item.isCurrent ? "PRESENT" : item.endDate).toUpperCase();
+              const contactInfoParts = Array.from(new Set([item.location, item.url].filter(Boolean))) as string[];
+              const contactInfoEl = contactInfoParts.length > 0 ? (
+                <span className="flex items-baseline gap-0">
+                  {contactInfoParts.map((val, i, arr) => {
+                    const isUrl = /^https?:\/\//i.test(val) || /^www\./i.test(val);
+                    return (
+                      <span key={i}>
+                        {isUrl ? (
+                          <a
+                            href={ensureUrlProtocol(val)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-sky-600 hover:text-sky-700 underline transition-colors cursor-pointer"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {val}
+                          </a>
+                        ) : (
+                          val
+                        )}
+                        {i < arr.length - 1 && <span className="mx-2 text-slate-400">|</span>}
+                      </span>
+                    );
+                  })}
+                </span>
+              ) : null;
 
               return (
                 <div key={item.id}>
                   <div className="flex justify-between items-baseline font-bold text-slate-800 text-[12.5px]">
                     <span>{item.title}</span>
-                    {dateStr && (
+                    {dateStr ? (
                       <span
                         className="text-[11.5px] italic font-semibold whitespace-nowrap ml-2"
                         style={{ color: accentColor }}
                       >
                         {dateStr}
                       </span>
-                    )}
+                    ) : contactInfoEl ? (
+                      <span className="text-[11px] font-normal text-slate-500 whitespace-nowrap ml-2">
+                        {contactInfoEl}
+                      </span>
+                    ) : null}
                   </div>
                   {item.subtitle && (
                     <div className="text-slate-600 text-[11px] italic">
                       {item.subtitle}
                     </div>
                   )}
-                  {bullets.length > 0 && (
-                    <ul className="list-disc ml-4 mt-0.5 space-y-0.5 text-slate-600 text-[11px] leading-relaxed">
-                      {bullets.map((bp, i) => (
-                        <li key={i}>
-                          <FormattedText text={bp} />
-                        </li>
-                      ))}
-                    </ul>
+                  {contactInfoEl && dateStr && (
+                    <div className="text-slate-500 text-[10.5px]">
+                      {contactInfoEl}
+                    </div>
                   )}
+                  {item.description && item.description.trim() && (
+                    <p className="mt-1 text-slate-600 text-[11.5px] leading-relaxed text-justify">
+                      <FormattedText text={item.description} />
+                    </p>
+                  )}
+                  <BulletList bullets={bullets} sectionType="CUSTOM" />
                 </div>
               );
             })}

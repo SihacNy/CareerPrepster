@@ -1,9 +1,10 @@
 "use client";
 
 import React from "react";
-import { Document, Page, Text, View, Image, StyleSheet } from "@react-pdf/renderer";
+import { Document, Page, Text, View, Image, StyleSheet, Link } from "@react-pdf/renderer";
 import { CVData, getSectionItems, getBulletTexts } from "@/types/cv";
-import { stripMarkdown, sanitizePdfText } from "@/lib/formatText";
+import { stripMarkdown, sanitizePdfText, ensureUrlProtocol, formatDateRange } from "@/lib/formatText";
+import { PdfFormattedText } from "./PdfFormattedText";
 
 const styles = StyleSheet.create({
   page: {
@@ -242,11 +243,30 @@ const styles = StyleSheet.create({
     marginTop: 1.5,
   },
   entryAchievementText: {
+    flex: 1,
     fontFamily: "Plus Jakarta Sans",
     fontWeight: 400,
     fontSize: 8.25,
     color: "#475569",
     lineHeight: 1.42,
+    textAlign: "justify",
+  },
+  bulletRow: {
+    flexDirection: "row",
+    marginBottom: 2.5,
+  },
+  bulletDot: {
+    width: 9,
+    fontSize: 8.25,
+    color: "#475569",
+  },
+  entrySummaryText: {
+    fontFamily: "Plus Jakarta Sans",
+    fontWeight: 400,
+    fontSize: 8.25,
+    color: "#475569",
+    lineHeight: 1.42,
+    marginTop: 2,
     marginBottom: 3,
     textAlign: "justify",
   },
@@ -267,7 +287,8 @@ const styles = StyleSheet.create({
     fontFamily: "Plus Jakarta Sans",
     fontWeight: 400,
     fontSize: 7.5,
-    color: "#64748B",
+    color: "#0284C7",
+    textDecoration: "underline",
     marginTop: 1.5,
     marginBottom: 3,
   },
@@ -323,13 +344,17 @@ export function ModernPhotoPdfDocument({ data }: { data: CVData }) {
             {personalInfo.phone ? (
               <View style={styles.contactField}>
                 <Text style={styles.contactLabel}>Phone</Text>
-                <Text style={styles.contactValue}>{personalInfo.phone}</Text>
+                <Link src={`tel:${personalInfo.phone}`} style={styles.contactValue}>
+                  {personalInfo.phone}
+                </Link>
               </View>
             ) : null}
             {personalInfo.email ? (
               <View style={styles.contactField}>
                 <Text style={styles.contactLabel}>Email</Text>
-                <Text style={styles.contactValue}>{personalInfo.email}</Text>
+                <Link src={`mailto:${personalInfo.email}`} style={styles.contactValue}>
+                  {personalInfo.email}
+                </Link>
               </View>
             ) : null}
             {personalInfo.location ? (
@@ -341,25 +366,25 @@ export function ModernPhotoPdfDocument({ data }: { data: CVData }) {
             {personalInfo.linkedinUrl ? (
               <View style={styles.contactField}>
                 <Text style={styles.contactLabel}>LinkedIn</Text>
-                <Text style={styles.contactValue}>
+                <Link src={ensureUrlProtocol(personalInfo.linkedinUrl)} style={styles.contactValue}>
                   {personalInfo.linkedinUrl.replace(/^https?:\/\/(www\.)?/, "")}
-                </Text>
+                </Link>
               </View>
             ) : null}
             {personalInfo.portfolioUrl ? (
               <View style={styles.contactField}>
                 <Text style={styles.contactLabel}>Portfolio</Text>
-                <Text style={styles.contactValue}>
+                <Link src={ensureUrlProtocol(personalInfo.portfolioUrl)} style={styles.contactValue}>
                   {personalInfo.portfolioUrl.replace(/^https?:\/\/(www\.)?/, "")}
-                </Text>
+                </Link>
               </View>
             ) : null}
             {personalInfo.githubUrl ? (
               <View style={styles.contactField}>
                 <Text style={styles.contactLabel}>GitHub</Text>
-                <Text style={styles.contactValue}>
+                <Link src={ensureUrlProtocol(personalInfo.githubUrl)} style={styles.contactValue}>
                   {personalInfo.githubUrl.replace(/^https?:\/\/(www\.)?/, "")}
-                </Text>
+                </Link>
               </View>
             ) : null}
           </View>
@@ -369,27 +394,29 @@ export function ModernPhotoPdfDocument({ data }: { data: CVData }) {
             <View style={styles.sidebarSection}>
               <Text style={styles.sidebarTitle}>Education</Text>
               {education.map((edu) => {
-                const dateStr = [edu.startDate, edu.isCurrent ? "Present" : edu.endDate]
-                  .filter(Boolean)
-                  .join(" – ");
+                const dateStr = formatDateRange(edu.startDate, edu.isCurrent ? "Present" : edu.endDate);
                 const bullets = getBulletTexts(edu.bulletPoints).filter(
                   (b) => b && b.trim() && b.trim() !== "."
                 );
                 return (
                   <View key={edu.id} style={styles.eduItem}>
                     {dateStr ? <Text style={styles.eduDate}>{dateStr}</Text> : null}
-                    <Text style={styles.eduDegree}>{edu.title || (edu as any).degree}</Text>
-                    <Text style={styles.eduInstitution}>
-                      {edu.subtitle || (edu as any).institution}
-                      {edu.location ? `, ${edu.location}` : ""}
+                    <Text style={styles.eduDegree}>
+                      {edu.subtitle || (edu as any).institution || edu.title || (edu as any).degree}
+                      {(edu.subtitle || (edu as any).institution) && edu.location ? `, ${edu.location}` : ""}
                     </Text>
+                    {(edu.subtitle || (edu as any).institution) && (edu.title || (edu as any).degree) ? (
+                      <Text style={styles.eduInstitution}>
+                        {edu.title || (edu as any).degree}
+                      </Text>
+                    ) : null}
                     {edu.gpa ? <Text style={styles.eduGpa}>GPA: {edu.gpa}</Text> : null}
                     {bullets.length > 0 ? (
                       <View style={{ marginTop: 2 }}>
                         {bullets.map((b, i) => (
                           <View key={i} style={styles.eduBulletRow}>
                             <Text style={styles.eduBulletDot}>•</Text>
-                            <Text style={styles.eduBulletText}>{stripMarkdown(b)}</Text>
+                            <PdfFormattedText text={b} style={styles.eduBulletText} />
                           </View>
                         ))}
                       </View>
@@ -450,31 +477,48 @@ export function ModernPhotoPdfDocument({ data }: { data: CVData }) {
             <View>
               <Text style={styles.mainSectionTitle}>Experience</Text>
               <View style={styles.timelineContainer}>
-                {experience.map((exp) => {
+                {experience.map((exp, expIdx) => {
+                  const isLastEntry = expIdx === experience.length - 1;
                   const bullets = getBulletTexts(exp.bulletPoints).filter(
                     (b) => b && b.trim() && b.trim() !== "." && b.trim() !== "-"
                   );
-                  const dateStr = [exp.startDate, exp.isCurrent ? "Present" : exp.endDate]
-                    .filter(Boolean)
-                    .join(" – ");
-                  const companyAndLocation = [exp.subtitle || (exp as any).company, exp.location]
-                    .filter(Boolean)
-                    .join(" | ");
+                  const dateStr = formatDateRange(exp.startDate, exp.isCurrent ? "Present" : exp.endDate);
+                  const company = exp.subtitle || (exp as any).company;
+                  const location = exp.location;
+                  const companyAndLocation = company && location
+                    ? `${company} (${location})`
+                    : company || (location ? `(${location})` : "");
+
+                  const role = exp.title || (exp as any).role;
+                  const mainTitle = companyAndLocation || role || "";
+                  const subTitle = companyAndLocation && role ? role : "";
 
                   return (
-                    <View key={exp.id} style={styles.timelineEntry}>
+                    <View key={exp.id} style={[styles.timelineEntry, isLastEntry ? { marginBottom: 0 } : undefined]}>
                       <View style={[styles.timelineNode, { borderColor: accentColor }]} />
                       {dateStr ? <Text style={styles.entryDate}>{dateStr}</Text> : null}
-                      {companyAndLocation ? (
-                        <Text style={styles.entryCompany}>{companyAndLocation}</Text>
+                      {mainTitle ? (
+                        <Text style={styles.entryTitle}>{mainTitle}</Text>
                       ) : null}
-                      <Text style={styles.entryTitle}>{exp.title || (exp as any).role}</Text>
+                      {subTitle ? (
+                        <Text style={styles.entryCompany}>{subTitle}</Text>
+                      ) : null}
+                      {exp.description ? (
+                        <PdfFormattedText text={exp.description} style={styles.entrySummaryText} />
+                      ) : null}
                       {bullets.length > 0 && (
                         <View style={{ marginTop: 2 }}>
                           {bullets.map((bp, i) => (
-                            <Text key={i} style={styles.entryAchievementText}>
-                              {stripMarkdown(bp)}
-                            </Text>
+                            <View
+                              key={i}
+                              style={[
+                                styles.bulletRow,
+                                isLastEntry && i === bullets.length - 1 ? { marginBottom: 0 } : undefined,
+                              ]}
+                            >
+                              <Text style={styles.bulletDot}>•</Text>
+                              <PdfFormattedText text={bp} style={styles.entryAchievementText} />
+                            </View>
                           ))}
                         </View>
                       )}
@@ -490,11 +534,12 @@ export function ModernPhotoPdfDocument({ data }: { data: CVData }) {
             <View>
               <Text style={styles.mainSectionTitle}>Featured Projects</Text>
               <View style={styles.timelineContainer}>
-                {projects.map((proj) => {
+                {projects.map((proj, projIdx) => {
+                  const isLastEntry = projIdx === projects.length - 1;
                   const bullets = getBulletTexts(proj.bulletPoints).filter(
                     (b) => b && b.trim() && b.trim() !== "." && b.trim() !== "-"
                   );
-                  const dateStr = [proj.startDate, proj.endDate].filter(Boolean).join(" – ");
+                  const dateStr = formatDateRange(proj.startDate, proj.endDate);
                   const techList =
                     proj.techStack && proj.techStack.length > 0
                       ? proj.techStack
@@ -503,7 +548,7 @@ export function ModernPhotoPdfDocument({ data }: { data: CVData }) {
                         : [];
 
                   return (
-                    <View key={proj.id} style={styles.timelineEntry}>
+                    <View key={proj.id} style={[styles.timelineEntry, isLastEntry ? { marginBottom: 0 } : undefined]}>
                       <View style={[styles.timelineNode, { borderColor: accentColor }]} />
                       {dateStr ? <Text style={styles.entryDate}>{dateStr}</Text> : null}
                       <View style={styles.projectTitleRow}>
@@ -517,16 +562,26 @@ export function ModernPhotoPdfDocument({ data }: { data: CVData }) {
                         ) : null}
                       </View>
                       {(proj.url || (proj as any).linkUrl) ? (
-                        <Text style={styles.projectUrlText}>
+                        <Link src={ensureUrlProtocol(proj.url || (proj as any).linkUrl)} style={styles.projectUrlText}>
                           {proj.url || (proj as any).linkUrl}
-                        </Text>
+                        </Link>
+                      ) : null}
+                      {proj.description ? (
+                        <PdfFormattedText text={proj.description} style={styles.entrySummaryText} />
                       ) : null}
                       {bullets.length > 0 && (
                         <View style={{ marginTop: 2 }}>
                           {bullets.map((bp, i) => (
-                            <Text key={i} style={styles.entryAchievementText}>
-                              {stripMarkdown(bp)}
-                            </Text>
+                            <View
+                              key={i}
+                              style={[
+                                styles.bulletRow,
+                                isLastEntry && i === bullets.length - 1 ? { marginBottom: 0 } : undefined,
+                              ]}
+                            >
+                              <Text style={styles.bulletDot}>•</Text>
+                              <PdfFormattedText text={bp} style={styles.entryAchievementText} />
+                            </View>
                           ))}
                         </View>
                       )}
@@ -542,23 +597,57 @@ export function ModernPhotoPdfDocument({ data }: { data: CVData }) {
             <View key={sec.id}>
               <Text style={styles.mainSectionTitle}>{sec.title}</Text>
               <View style={styles.timelineContainer}>
-                {sec.items.map((item) => {
+                {sec.items.map((item, itemIdx) => {
+                  const isLastEntry = itemIdx === sec.items.length - 1;
                   const bullets = getBulletTexts(item.bulletPoints).filter(
                     (b) => b && b.trim() && b.trim() !== "." && b.trim() !== "-"
                   );
+                  const dateStr = formatDateRange(item.startDate, item.isCurrent ? "Present" : item.endDate);
                   return (
-                    <View key={item.id} style={styles.timelineEntry}>
+                    <View key={item.id} style={[styles.timelineEntry, isLastEntry ? { marginBottom: 0 } : undefined]}>
                       <View style={[styles.timelineNode, { borderColor: accentColor }]} />
-                      <Text style={styles.entryTitle}>{item.title}</Text>
+                      {dateStr ? <Text style={styles.entryDate}>{dateStr}</Text> : null}
+                      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
+                        <Text style={styles.entryTitle}>{item.title}</Text>
+                        {(item.location || item.url) ? (
+                          <Text style={{ fontSize: 7.5, color: "#64748B", fontFamily: "Plus Jakarta Sans" }}>
+                            {(Array.from(new Set([item.location, item.url].filter(Boolean))) as string[]).map((val, i, arr) => {
+                              const isUrl = /^https?:\/\//i.test(val) || /^www\./i.test(val);
+                              return (
+                                <React.Fragment key={i}>
+                                  {isUrl ? (
+                                    <Link src={ensureUrlProtocol(val)} style={{ color: "#0284C7", textDecoration: "underline" }}>
+                                      {val}
+                                    </Link>
+                                  ) : (
+                                    val
+                                  )}
+                                  {i < arr.length - 1 ? "   |   " : ""}
+                                </React.Fragment>
+                              );
+                            })}
+                          </Text>
+                        ) : null}
+                      </View>
                       {item.subtitle ? (
                         <Text style={styles.entryCompany}>{item.subtitle}</Text>
+                      ) : null}
+                      {item.description ? (
+                        <PdfFormattedText text={item.description} style={styles.entrySummaryText} />
                       ) : null}
                       {bullets.length > 0 && (
                         <View style={{ marginTop: 2 }}>
                           {bullets.map((bp, i) => (
-                            <Text key={i} style={styles.entryAchievementText}>
-                              {stripMarkdown(bp)}
-                            </Text>
+                            <View
+                              key={i}
+                              style={[
+                                styles.bulletRow,
+                                isLastEntry && i === bullets.length - 1 ? { marginBottom: 0 } : undefined,
+                              ]}
+                            >
+                              <Text style={styles.bulletDot}>•</Text>
+                              <PdfFormattedText text={bp} style={styles.entryAchievementText} />
+                            </View>
                           ))}
                         </View>
                       )}

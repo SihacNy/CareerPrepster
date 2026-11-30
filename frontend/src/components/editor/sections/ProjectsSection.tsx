@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { FolderGit2, Plus, Trash2, ChevronDown, Pencil, X } from "lucide-react";
+import { FolderGit2, Plus, Trash2, ChevronDown, Pencil, X, Sparkles } from "lucide-react";
 import { useCV } from "@/lib/store";
 import { CVItem, getSectionItems, getBulletTexts, createBulletPoints } from "@/types/cv";
 import { RichBulletEditor } from "../RichBulletEditor";
+import { RichDescriptionInput } from "../RichDescriptionInput";
 import { DateRangePicker } from "../DateRangePicker";
 import { buildValidationMap } from "@/lib/cvValidation";
 import {
@@ -392,6 +393,27 @@ export function ProjectsSection({ onRefineBullet, isOpen, onToggle, onRemove }: 
                           onEndDateChange={(val) => handleUpdateEntry(proj.id, "endDate", val)}
                           onIsCurrentChange={(isCurrent) => handleUpdateEntry(proj.id, "isCurrent", isCurrent)}
                           currentLabel="Ongoing project"
+                        />
+                      </div>
+
+                      <div className="col-span-1 sm:col-span-2">
+                        <RichDescriptionInput
+                          label="Project Overview / Summary"
+                          value={proj.description || ""}
+                          onChange={(val) => handleUpdateEntry(proj.id, "description", val)}
+                          placeholder="Brief 1-2 sentence summary of what the project does, key features, or user impact..."
+                          onRefineWithAI={
+                            onRefineBullet
+                              ? () => {
+                                  const textToRefine =
+                                    proj.description?.trim() ||
+                                    `Engineered ${proj.title || "the project"} using ${(proj.techStack || []).join(", ") || "modern technologies"} to deliver high-performance user experiences.`;
+                                  onRefineBullet(textToRefine, (newText) => {
+                                    handleUpdateEntry(proj.id, "description", newText);
+                                  });
+                                }
+                              : undefined
+                          }
                         />
                       </div>
                     </div>

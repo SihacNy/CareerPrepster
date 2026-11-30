@@ -14,6 +14,7 @@ export interface CVItem {
   sectionId?: string;
   title: string;
   subtitle?: string;
+  description?: string;
   location?: string;
   startDate?: string;
   endDate?: string;

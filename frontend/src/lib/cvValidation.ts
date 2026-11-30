@@ -20,7 +20,7 @@ const urlField = urlFieldSchema;
 const itemValidation = z.object({
   title: z.string({ invalid_type_error: "Required" }).min(1, "Required"),
   subtitle: z.string().optional().nullable(),
-  url: urlField,
+  url: z.string().optional().nullable(),
   bulletPoints: z.array(z.object({ text: z.string() })).default([]),
 });
 
@@ -88,8 +88,7 @@ const cvValidationSchema = z
       const sec = data.sections[sIdx];
       if (
         sec.sectionType !== "EDUCATION" &&
-        sec.sectionType !== "EXPERIENCE" &&
-        sec.sectionType !== "CUSTOM"
+        sec.sectionType !== "EXPERIENCE"
       ) {
         continue;
       }

@@ -79,34 +79,54 @@ export function normalizeCVData(input: any): CVData {
 
   // If already has sections array, use it
   if (Array.isArray(input.sections)) {
-    sections.push(
-      ...input.sections.map((sec: any, sIdx: number) => {
-        const rawItems = Array.isArray(sec.items)
-          ? sec.items
-          : sec.sectionType === "EDUCATION" && Array.isArray(input.education)
-          ? input.education
-          : sec.sectionType === "EXPERIENCE" && Array.isArray(input.experience)
-          ? input.experience
-          : sec.sectionType === "PROJECTS" && Array.isArray(input.projects)
-          ? input.projects
-          : [];
+    const rawMapped: CVSection[] = input.sections.map((sec: any, sIdx: number) => {
+      const rawItems = Array.isArray(sec.items)
+        ? sec.items
+        : sec.sectionType === "EDUCATION" && Array.isArray(input.education)
+        ? input.education
+        : sec.sectionType === "EXPERIENCE" && Array.isArray(input.experience)
+        ? input.experience
+        : sec.sectionType === "PROJECTS" && Array.isArray(input.projects)
+        ? input.projects
+        : [];
 
-        return {
-          id: sec.id || `sec-${sIdx}`,
-          sectionType: sec.sectionType || "CUSTOM",
-          title: sec.customTitle || sec.title || sec.sectionType,
-          orderIndex: sec.orderIndex !== undefined ? sec.orderIndex : sIdx,
-          isVisible: sec.isVisible !== false,
-          items: rawItems.map((item: any, iIdx: number) => ({
-            ...item,
-            id: item.id || `item-${sIdx}-${iIdx}`,
-            title: item.title || item.degree || item.role || item.name || "",
-            subtitle: item.subtitle || item.institution || item.company || (Array.isArray(item.techStack) ? item.techStack.join(", ") : "") || "",
-            bulletPoints: createBulletPoints(item.bulletPoints || []),
-          })),
-        };
-      })
+      return {
+        id: sec.id || `sec-${sIdx}`,
+        sectionType: sec.sectionType || "CUSTOM",
+        title: sec.customTitle || sec.title || sec.sectionType,
+        orderIndex: sec.orderIndex !== undefined ? sec.orderIndex : sIdx,
+        isVisible: sec.isVisible !== false,
+        items: rawItems.map((item: any, iIdx: number) => ({
+          ...item,
+          id: item.id || `item-${sIdx}-${iIdx}`,
+          title: item.title || item.degree || item.role || item.name || "",
+          subtitle: item.subtitle || item.institution || item.company || (Array.isArray(item.techStack) ? item.techStack.join(", ") : "") || "",
+          description: item.description || item.summary || "",
+          bulletPoints: createBulletPoints(item.bulletPoints || []),
+        })),
+      };
+    });
+
+    // Partition into standard/custom sections and references.
+    // In CV and resume formatting, References must always reside at the very bottom.
+    const nonRef = rawMapped.filter(
+      (s) => !(s.title || "").toLowerCase().includes("reference")
     );
+    const ref = rawMapped.filter((s) =>
+      (s.title || "").toLowerCase().includes("reference")
+    );
+
+    // Stably sort each subset by orderIndex
+    nonRef.sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0));
+    ref.sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0));
+
+    // Combine with references guaranteed at the bottom, assigning sequential orderIndex
+    const sorted = [...nonRef, ...ref].map((sec, idx) => ({
+      ...sec,
+      orderIndex: idx,
+    }));
+
+    sections.push(...sorted);
   } else {
     // Migrate legacy education[]
     if (Array.isArray(input.education) && input.education.length > 0) {
@@ -120,6 +140,7 @@ export function normalizeCVData(input: any): CVData {
           id: item.id || `edu-${idx}`,
           title: item.title || item.degree || "",
           subtitle: item.subtitle || item.institution || "",
+          description: item.description || item.summary || "",
           location: item.location || "",
           startDate: item.startDate || "",
           endDate: item.endDate || "",
@@ -143,6 +164,7 @@ export function normalizeCVData(input: any): CVData {
           id: item.id || `exp-${idx}`,
           title: item.title || item.role || "",
           subtitle: item.subtitle || item.company || "",
+          description: item.description || item.summary || "",
           location: item.location || "",
           startDate: item.startDate || "",
           endDate: item.endDate || "",
@@ -165,6 +187,7 @@ export function normalizeCVData(input: any): CVData {
           id: item.id || `proj-${idx}`,
           title: item.title || item.name || "",
           subtitle: item.subtitle || (Array.isArray(item.techStack) ? item.techStack.join(", ") : "") || "",
+          description: item.description || item.summary || "",
           techStack: item.techStack || [],
           url: item.url || item.linkUrl || "",
           startDate: item.startDate || "",

@@ -744,7 +744,7 @@ export function RichBulletEditor({
             e.preventDefault();
           }}
           onClick={handleTriggerRefine}
-          className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs sm:text-[13px] font-semibold text-sky-700 bg-white hover:bg-sky-600 hover:text-white border border-sky-200 hover:border-sky-600 transition-colors shadow-subtle cursor-pointer group"
+          className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs sm:text-[13px] font-semibold text-sky-700 bg-white hover:bg-sky-600 hover:text-white border border-sky-200 hover:border-sky-600 transition-colors shadow-subtle cursor-pointer"
           title="Highlight a bullet and refine with AI STAR/XYZ frameworks"
         >
           <Sparkles className="w-4 h-4 mr-1.5" />

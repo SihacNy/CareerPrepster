@@ -101,9 +101,10 @@ model CVItem {
   sectionId   String
   title       String        @db.VarChar(150) // Role title, Degree name, or Project name
   subtitle    String?       @db.VarChar(150) // Company, University, or Subtitle
+  description String?       @db.Text         // Optional summary / overview before bullet points
   location    String?       @db.VarChar(100)
-  startDate   String?       @db.VarChar(20)  // "2022-09" or "Sep 2022"
-  endDate     String?       @db.VarChar(20)  // "2024-05" or "Present"
+  startDate   String?       @db.VarChar(100)  // "2022-09", "Sep 2022", or exact ranges like "Jan 17 2026 - Jan 23 2026"
+  endDate     String?       @db.VarChar(100)  // "2024-05" or "Present"
   isCurrent   Boolean       @default(false)
   url         String?       @db.VarChar(255) // Project live link or GitHub repo
   orderIndex  Int           @default(0)

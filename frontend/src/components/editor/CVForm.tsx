@@ -382,60 +382,78 @@ export function CVForm() {
 
       {/* Add Section Buttons / Options */}
       <div className="mb-6 space-y-2.5">
-        {(!hasEducation || !hasExperience || !hasProjects || !hasSkills) && (
-          <div className="flex flex-wrap items-center gap-2 p-3 bg-slate-50 border border-slate-200/80 rounded-2xl">
-            <span className="text-xs font-semibold text-slate-500 mr-1">Add Standard Section:</span>
-            {!hasEducation && (
-              <button
-                type="button"
-                onClick={() => addSection("EDUCATION")}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-sky-300 hover:border-sky-500 rounded-xl bg-white hover:bg-sky-50 text-sky-700 text-xs font-semibold transition-all shadow-2xs cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5 text-sky-600" />
-                <span>Education</span>
-              </button>
-            )}
-            {!hasExperience && (
-              <button
-                type="button"
-                onClick={() => addSection("EXPERIENCE")}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-sky-300 hover:border-sky-500 rounded-xl bg-white hover:bg-sky-50 text-sky-700 text-xs font-semibold transition-all shadow-2xs cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5 text-sky-600" />
-                <span>Work Experience</span>
-              </button>
-            )}
-            {!hasProjects && (
-              <button
-                type="button"
-                onClick={() => addSection("PROJECTS")}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-sky-300 hover:border-sky-500 rounded-xl bg-white hover:bg-sky-50 text-sky-700 text-xs font-semibold transition-all shadow-2xs cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5 text-sky-600" />
-                <span>Projects</span>
-              </button>
-            )}
-            {!hasSkills && (
-              <button
-                type="button"
-                onClick={() => addSection("SKILLS")}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-sky-300 hover:border-sky-500 rounded-xl bg-white hover:bg-sky-50 text-sky-700 text-xs font-semibold transition-all shadow-2xs cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5 text-sky-600" />
-                <span>Skills</span>
-              </button>
-            )}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2 p-3 bg-slate-50 border border-slate-200/80 rounded-2xl">
+          <span className="text-xs font-semibold text-slate-500 mr-1">Add Section:</span>
+          {!hasEducation && (
+            <button
+              type="button"
+              onClick={() => addSection("EDUCATION")}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-sky-300 hover:border-sky-500 rounded-xl bg-white hover:bg-sky-50 text-sky-700 text-xs font-semibold transition-all shadow-2xs cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5 text-sky-600" />
+              <span>Education</span>
+            </button>
+          )}
+          {!hasExperience && (
+            <button
+              type="button"
+              onClick={() => addSection("EXPERIENCE")}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-sky-300 hover:border-sky-500 rounded-xl bg-white hover:bg-sky-50 text-sky-700 text-xs font-semibold transition-all shadow-2xs cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5 text-sky-600" />
+              <span>Work Experience</span>
+            </button>
+          )}
+          {!hasProjects && (
+            <button
+              type="button"
+              onClick={() => addSection("PROJECTS")}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-sky-300 hover:border-sky-500 rounded-xl bg-white hover:bg-sky-50 text-sky-700 text-xs font-semibold transition-all shadow-2xs cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5 text-sky-600" />
+              <span>Projects</span>
+            </button>
+          )}
+          {!hasSkills && (
+            <button
+              type="button"
+              onClick={() => addSection("SKILLS")}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-sky-300 hover:border-sky-500 rounded-xl bg-white hover:bg-sky-50 text-sky-700 text-xs font-semibold transition-all shadow-2xs cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5 text-sky-600" />
+              <span>Skills</span>
+            </button>
+          )}
+          {!customSections.some((s) => (s.title || "").toLowerCase().includes("reference")) && (
+            <button
+              type="button"
+              onClick={() => addCustomSection("References")}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-sky-300 hover:border-sky-500 rounded-xl bg-white hover:bg-sky-50 text-sky-700 text-xs font-semibold transition-all shadow-2xs cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5 text-sky-600" />
+              <span>References</span>
+            </button>
+          )}
+          {!customSections.some((s) => (s.title || "").toLowerCase().includes("certification")) && (
+            <button
+              type="button"
+              onClick={() => addCustomSection("Certifications")}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-sky-300 hover:border-sky-500 rounded-xl bg-white hover:bg-sky-50 text-sky-700 text-xs font-semibold transition-all shadow-2xs cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5 text-sky-600" />
+              <span>Certifications</span>
+            </button>
+          )}
+        </div>
 
         {/* Add Custom Section Button */}
         <button
           type="button"
-          onClick={() => addCustomSection("Certifications & Activities")}
-          className="w-full py-3.5 px-4 border-2 border-dashed border-sky-300 hover:border-sky-500 rounded-2xl bg-sky-50/40 hover:bg-sky-50 text-sky-700 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-2xs hover:shadow-sm group cursor-pointer"
+          onClick={() => addCustomSection("Additional Section")}
+          className="w-full py-3 px-4 border-2 border-dashed border-sky-300 hover:border-sky-500 rounded-2xl bg-sky-50/40 hover:bg-sky-50 text-sky-700 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-2xs hover:shadow-sm group cursor-pointer"
         >
           <Plus className="w-4 h-4 text-sky-600 group-hover:scale-110 transition-transform" />
-          <span>Add Custom Section (e.g. Certifications, Volunteering, Publications)</span>
+          <span>Add Custom Section (e.g. Volunteering, Publications, Awards)</span>
         </button>
       </div>
 

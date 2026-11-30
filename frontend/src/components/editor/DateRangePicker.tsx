@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { Calendar, ChevronDown } from "lucide-react";
+import { Calendar, ChevronDown, Edit3, ListFilter } from "lucide-react";
 
 interface DateRangePickerProps {
   startDate: string;
@@ -12,8 +12,10 @@ interface DateRangePickerProps {
   onIsCurrentChange?: (isCurrent: boolean) => void;
   startLabel?: string;
   endLabel?: string;
+  singleDateLabel?: string;
   currentLabel?: string;
   showCurrentCheckbox?: boolean;
+  allowSingleDate?: boolean;
 }
 
 const MONTHS = [
@@ -21,38 +23,60 @@ const MONTHS = [
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
+const DAYS = Array.from({ length: 31 }, (_, i) => String(i + 1));
+
 // Generate years from +6 years in the future down to 35 years in the past
 const currentYear = new Date().getFullYear();
 const YEARS = Array.from({ length: 42 }, (_, i) => String(currentYear + 6 - i));
 
-function parseDateString(str: string): { month: string; year: string } {
-  if (!str) return { month: "", year: "" };
+function parseDateString(str: string): { month: string; day: string; year: string } {
+  if (!str) return { month: "", day: "", year: "" };
   const trimmed = str.trim();
   if (trimmed.toLowerCase() === "present") {
-    return { month: "", year: "" };
+    return { month: "", day: "", year: "" };
   }
 
-  const parts = trimmed.split(/[\s,/-]+/);
-  if (parts.length === 2) {
+  // Tokenize removing commas
+  const tokens = trimmed.replace(/,/g, " ").split(/\s+/).filter(Boolean);
+
+  let month = "";
+  let day = "";
+  let year = "";
+
+  for (const token of tokens) {
     const matchedMonth = MONTHS.find(
-      (m) => m.toLowerCase() === parts[0].toLowerCase() || parts[0].toLowerCase().startsWith(m.toLowerCase())
+      (m) => m.toLowerCase() === token.toLowerCase() || token.toLowerCase().startsWith(m.toLowerCase())
     );
-    const matchedYear = YEARS.find((y) => y === parts[1]);
-    if (matchedMonth && matchedYear) {
-      return { month: matchedMonth, year: matchedYear };
+    if (matchedMonth && !month) {
+      month = matchedMonth;
+      continue;
+    }
+    if (/^\d{4}$/.test(token) && !year) {
+      year = token;
+      continue;
+    }
+    if (/^([1-9]|[12]\d|3[01])$/.test(token) && !day) {
+      day = token;
+      continue;
     }
   }
 
-  if (parts.length === 1 && YEARS.includes(parts[0])) {
-    return { month: "", year: parts[0] };
+  return { month, day, year };
+}
+
+function buildDateString(month: string, day: string, year: string): string {
+  const parts: string[] = [];
+  if (month) parts.push(month);
+  if (day) parts.push(day);
+  if (year) {
+    if (parts.length > 0 && day) {
+      return `${parts.join(" ")}, ${year}`;
+    } else if (parts.length > 0) {
+      return `${parts.join(" ")} ${year}`;
+    }
+    return year;
   }
-
-  const matchedMonth = MONTHS.find((m) =>
-    parts.some((p) => m.toLowerCase() === p.toLowerCase() || p.toLowerCase().startsWith(m.toLowerCase()))
-  );
-  const matchedYear = YEARS.find((y) => parts.includes(y));
-
-  return { month: matchedMonth || "", year: matchedYear || "" };
+  return parts.join(" ");
 }
 
 interface CustomDropdownProps {
@@ -60,9 +84,10 @@ interface CustomDropdownProps {
   options: string[];
   placeholder: string;
   onChange: (val: string) => void;
+  className?: string;
 }
 
-function CustomDropdown({ value, options, placeholder, onChange }: CustomDropdownProps) {
+function CustomDropdown({ value, options, placeholder, onChange, className }: CustomDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -81,18 +106,18 @@ function CustomDropdown({ value, options, placeholder, onChange }: CustomDropdow
   }, [isOpen]);
 
   return (
-    <div className="relative w-full" ref={dropdownRef}>
+    <div className={`relative w-full ${className || ""}`} ref={dropdownRef}>
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="w-full h-[42px] flex items-center justify-between text-sm text-slate-900 bg-white border border-slate-200 rounded-xl px-3.5 outline-none hover:border-slate-300 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 shadow-2xs transition-colors"
+        className="w-full h-[42px] flex items-center justify-between text-sm text-slate-900 bg-white border border-slate-200 rounded-xl px-3 outline-none hover:border-slate-300 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 shadow-2xs transition-colors"
         aria-expanded={isOpen}
       >
         <span className={value ? "font-medium text-slate-900 truncate" : "text-slate-400 truncate"}>
           {value || placeholder}
         </span>
         <ChevronDown
-          className={`w-4 h-4 shrink-0 text-slate-400 transition-transform duration-150 ml-1 ${
+          className={`w-3.5 h-3.5 shrink-0 text-slate-400 transition-transform duration-150 ml-1 ${
             isOpen ? "rotate-180 text-sky-600" : ""
           }`}
         />
@@ -105,7 +130,7 @@ function CustomDropdown({ value, options, placeholder, onChange }: CustomDropdow
               onChange("");
               setIsOpen(false);
             }}
-            className="px-3.5 py-2 text-sm text-slate-400 hover:bg-slate-50 cursor-pointer italic"
+            className="px-3 py-1.5 text-xs text-slate-400 hover:bg-slate-50 cursor-pointer italic"
           >
             Clear
           </div>
@@ -116,7 +141,7 @@ function CustomDropdown({ value, options, placeholder, onChange }: CustomDropdow
                 onChange(opt);
                 setIsOpen(false);
               }}
-              className={`px-3.5 py-2 text-sm cursor-pointer hover:bg-sky-50 hover:text-sky-700 transition-colors ${
+              className={`px-3 py-1.5 text-sm cursor-pointer hover:bg-sky-50 hover:text-sky-700 transition-colors ${
                 opt === value ? "bg-sky-50 text-sky-700 font-semibold" : "text-slate-700"
               }`}
             >
@@ -138,9 +163,26 @@ export function DateRangePicker({
   onIsCurrentChange,
   startLabel = "Start Date",
   endLabel = "End Date",
+  singleDateLabel = "Date",
   currentLabel = "I currently work here",
   showCurrentCheckbox = true,
+  allowSingleDate = true,
 }: DateRangePickerProps) {
+  // Determine if single date is active based on state or if endDate is empty while startDate has value
+  const [isSingleDate, setIsSingleDate] = useState<boolean>(() => {
+    if (!allowSingleDate) return false;
+    // If startDate has a value and endDate is empty and not current, default to single date
+    return Boolean(startDate && !endDate && !isCurrent);
+  });
+
+  // Determine if manual freeform text is enabled
+  const [isManualText, setIsManualText] = useState<boolean>(() => {
+    // If text contains non-standard characters like dashes or words
+    if (startDate && startDate.includes("–")) return true;
+    if (startDate && startDate.includes("-") && !startDate.includes("20")) return true;
+    return false;
+  });
+
   const parsedStart = parseDateString(startDate);
   const parsedEnd = parseDateString(endDate);
 
@@ -150,22 +192,32 @@ export function DateRangePicker({
 
   const handleStartMonthChange = (newMonth: string) => {
     const y = parsedStart.year || String(currentYear);
-    onStartDateChange(newMonth ? `${newMonth} ${y}` : y);
+    onStartDateChange(buildDateString(newMonth, parsedStart.day, y));
+  };
+
+  const handleStartDayChange = (newDay: string) => {
+    const m = parsedStart.month;
+    const y = parsedStart.year || String(currentYear);
+    onStartDateChange(buildDateString(m, newDay, y));
   };
 
   const handleStartYearChange = (newYear: string) => {
-    const m = parsedStart.month;
-    onStartDateChange(m ? `${m} ${newYear}` : newYear);
+    onStartDateChange(buildDateString(parsedStart.month, parsedStart.day, newYear));
   };
 
   const handleEndMonthChange = (newMonth: string) => {
     const y = parsedEnd.year || String(currentYear);
-    onEndDateChange(newMonth ? `${newMonth} ${y}` : y);
+    onEndDateChange(buildDateString(newMonth, parsedEnd.day, y));
+  };
+
+  const handleEndDayChange = (newDay: string) => {
+    const m = parsedEnd.month;
+    const y = parsedEnd.year || String(currentYear);
+    onEndDateChange(buildDateString(m, newDay, y));
   };
 
   const handleEndYearChange = (newYear: string) => {
-    const m = parsedEnd.month;
-    onEndDateChange(m ? `${m} ${newYear}` : newYear);
+    onEndDateChange(buildDateString(parsedEnd.month, parsedEnd.day, newYear));
   };
 
   const handleToggleCurrent = () => {
@@ -179,63 +231,182 @@ export function DateRangePicker({
     }
   };
 
+  const handleModeChange = (single: boolean) => {
+    setIsSingleDate(single);
+    if (single) {
+      if (!startDate && endDate) {
+        onStartDateChange(endDate);
+      }
+      onEndDateChange("");
+      if (onIsCurrentChange) onIsCurrentChange(false);
+    }
+  };
+
   return (
     <div className="w-full space-y-3">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {/* Start Date UI */}
-        <div className="flex flex-col">
-          <label className="text-xs sm:text-[13px] font-semibold text-slate-700 flex items-center gap-1.5 mb-2">
-            <Calendar className="w-4 h-4 text-slate-400" />
-            <span>{startLabel}</span>
-          </label>
-          <div className="grid grid-cols-2 gap-2.5">
-            <CustomDropdown
-              value={parsedStart.month}
-              options={MONTHS}
-              placeholder="Month"
-              onChange={handleStartMonthChange}
-            />
-            <CustomDropdown
-              value={parsedStart.year}
-              options={YEARS}
-              placeholder="Year"
-              onChange={handleStartYearChange}
+      {/* Top Header Controls: Label & Mode Switches */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="text-xs sm:text-[13px] font-semibold text-slate-700 flex items-center gap-1.5">
+          <Calendar className="w-4 h-4 text-slate-400" />
+          <span>{isSingleDate ? singleDateLabel : "Date Range"}</span>
+        </label>
+
+        <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg text-xs">
+          {allowSingleDate && (
+            <>
+              <button
+                type="button"
+                onClick={() => handleModeChange(false)}
+                className={`px-2 py-1 rounded-md font-medium transition-all cursor-pointer ${
+                  !isSingleDate
+                    ? "bg-white text-slate-800 shadow-xs"
+                    : "text-slate-500 hover:text-slate-700"
+                }`}
+              >
+                Date Range
+              </button>
+              <button
+                type="button"
+                onClick={() => handleModeChange(true)}
+                className={`px-2 py-1 rounded-md font-medium transition-all cursor-pointer ${
+                  isSingleDate
+                    ? "bg-white text-slate-800 shadow-xs"
+                    : "text-slate-500 hover:text-slate-700"
+                }`}
+              >
+                Single Date
+              </button>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setIsManualText((prev) => !prev)}
+            className={`px-2 py-1 rounded-md font-medium transition-all cursor-pointer flex items-center gap-1 ${
+              isManualText
+                ? "bg-sky-50 text-sky-700 shadow-xs font-semibold"
+                : "text-slate-500 hover:text-slate-700"
+            }`}
+            title={isManualText ? "Switch to dropdown picker" : "Type exact date or custom format freely"}
+          >
+            {isManualText ? (
+              <>
+                <ListFilter className="w-3 h-3" />
+                <span>Dropdowns</span>
+              </>
+            ) : (
+              <>
+                <Edit3 className="w-3 h-3" />
+                <span>Type exact</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Date Pickers UI */}
+      {isManualText ? (
+        /* Manual Exact Freeform Text Inputs */
+        <div className={`grid gap-4 ${isSingleDate ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"}`}>
+          <div className="flex flex-col">
+            <label className="text-xs font-medium text-slate-600 mb-1.5">
+              {isSingleDate ? singleDateLabel : startLabel}
+            </label>
+            <input
+              type="text"
+              value={startDate}
+              onChange={(e) => onStartDateChange(e.target.value)}
+              placeholder={isSingleDate ? "e.g. Jan 15, 2026 or Jan 10 – 25, 2026" : "e.g. Jan 10, 2026"}
+              className="w-full h-[42px] text-sm text-slate-900 bg-white border border-slate-200 rounded-xl px-3.5 outline-none hover:border-slate-300 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 shadow-2xs transition-colors"
             />
           </div>
-        </div>
 
-        {/* End Date UI */}
-        <div className="flex flex-col">
-          <label className="text-xs sm:text-[13px] font-semibold text-slate-700 flex items-center gap-1.5 mb-2">
-            <Calendar className="w-4 h-4 text-slate-400" />
-            <span>{endLabel}</span>
-          </label>
-
-          {effectiveIsCurrent ? (
-            <div className="w-full h-[42px] text-sm font-medium text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3.5 flex items-center shadow-2xs">
-              <span>Present (Ongoing)</span>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2.5">
-              <CustomDropdown
-                value={parsedEnd.month}
-                options={MONTHS}
-                placeholder="Month"
-                onChange={handleEndMonthChange}
-              />
-              <CustomDropdown
-                value={parsedEnd.year}
-                options={YEARS}
-                placeholder="Year"
-                onChange={handleEndYearChange}
+          {!isSingleDate && (
+            <div className="flex flex-col">
+              <label className="text-xs font-medium text-slate-600 mb-1.5">
+                {endLabel}
+              </label>
+              <input
+                type="text"
+                value={effectiveIsCurrent ? "Present" : endDate}
+                disabled={effectiveIsCurrent}
+                onChange={(e) => onEndDateChange(e.target.value)}
+                placeholder="e.g. Jan 25, 2026"
+                className="w-full h-[42px] text-sm text-slate-900 bg-white border border-slate-200 rounded-xl px-3.5 outline-none hover:border-slate-300 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 shadow-2xs transition-colors disabled:bg-slate-50 disabled:text-slate-500"
               />
             </div>
           )}
         </div>
-      </div>
+      ) : (
+        /* Dropdown Selectors */
+        <div className={`grid gap-4 ${isSingleDate ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"}`}>
+          {/* Start Date UI */}
+          <div className="flex flex-col">
+            <label className="text-xs font-medium text-slate-600 mb-1.5">
+              {isSingleDate ? singleDateLabel : startLabel}
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              <CustomDropdown
+                value={parsedStart.month}
+                options={MONTHS}
+                placeholder="Month"
+                onChange={handleStartMonthChange}
+              />
+              <CustomDropdown
+                value={parsedStart.day}
+                options={DAYS}
+                placeholder="Day"
+                onChange={handleStartDayChange}
+              />
+              <CustomDropdown
+                value={parsedStart.year}
+                options={YEARS}
+                placeholder="Year"
+                onChange={handleStartYearChange}
+              />
+            </div>
+          </div>
 
-      {/* "I currently work here / Currently enrolled" Checkbox */}
-      {showCurrentCheckbox && onIsCurrentChange && (
+          {/* End Date UI (only when range mode) */}
+          {!isSingleDate && (
+            <div className="flex flex-col">
+              <label className="text-xs font-medium text-slate-600 mb-1.5">
+                {endLabel}
+              </label>
+
+              {effectiveIsCurrent ? (
+                <div className="w-full h-[42px] text-sm font-medium text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3.5 flex items-center shadow-2xs">
+                  <span>Present (Ongoing)</span>
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-2">
+                  <CustomDropdown
+                    value={parsedEnd.month}
+                    options={MONTHS}
+                    placeholder="Month"
+                    onChange={handleEndMonthChange}
+                  />
+                  <CustomDropdown
+                    value={parsedEnd.day}
+                    options={DAYS}
+                    placeholder="Day"
+                    onChange={handleEndDayChange}
+                  />
+                  <CustomDropdown
+                    value={parsedEnd.year}
+                    options={YEARS}
+                    placeholder="Year"
+                    onChange={handleEndYearChange}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* "I currently work here / Currently enrolled" Checkbox (only when range mode) */}
+      {!isSingleDate && showCurrentCheckbox && onIsCurrentChange && (
         <div className="pt-1">
           <button
             type="button"

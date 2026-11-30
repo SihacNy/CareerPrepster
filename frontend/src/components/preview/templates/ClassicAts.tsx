@@ -2,7 +2,7 @@
 
 import React from "react";
 import { CVData, getSectionItems, getBulletTexts } from "@/types/cv";
-import { FormattedText } from "@/lib/formatText";
+import { FormattedText, ensureUrlProtocol, formatDateRange } from "@/lib/formatText";
 
 interface TemplateProps {
   data: CVData;
@@ -13,9 +13,13 @@ export function ClassicAts({ data }: TemplateProps) {
   const education = getSectionItems(data, "EDUCATION");
   const experience = getSectionItems(data, "EXPERIENCE");
   const projects = getSectionItems(data, "PROJECTS");
-  const customSections = (data.sections || []).filter(
+  const rawCustomSections = (data.sections || []).filter(
     (s) => s.sectionType === "CUSTOM" && s.isVisible !== false && s.items && s.items.length > 0
   );
+  const customSections = [
+    ...rawCustomSections.filter((s) => !(s.title || "").toLowerCase().includes("reference")),
+    ...rawCustomSections.filter((s) => (s.title || "").toLowerCase().includes("reference")),
+  ];
   const skillGroups = data.skillGroups && data.skillGroups.length > 0
     ? data.skillGroups
     : (data.skills || []);
@@ -28,15 +32,43 @@ export function ClassicAts({ data }: TemplateProps) {
           {personalInfo.fullName || "Your Full Name"}
         </h1>
         <div className="mt-1 flex flex-wrap items-center justify-center gap-x-2 text-[12px] text-slate-700">
-          {personalInfo.phone && <span>{personalInfo.phone}</span>}
+          {personalInfo.phone && (
+            <a href={`tel:${personalInfo.phone}`} className="hover:text-sky-600 underline transition-colors cursor-pointer" onClick={(e) => e.stopPropagation()}>
+              {personalInfo.phone}
+            </a>
+          )}
           {personalInfo.phone && personalInfo.email && <span>•</span>}
-          {personalInfo.email && <span>{personalInfo.email}</span>}
+          {personalInfo.email && (
+            <a href={`mailto:${personalInfo.email}`} className="hover:text-sky-600 underline transition-colors cursor-pointer" onClick={(e) => e.stopPropagation()}>
+              {personalInfo.email}
+            </a>
+          )}
           {personalInfo.location && <span>•</span>}
           {personalInfo.location && <span>{personalInfo.location}</span>}
           {personalInfo.linkedinUrl && <span>•</span>}
-          {personalInfo.linkedinUrl && <span>{personalInfo.linkedinUrl}</span>}
+          {personalInfo.linkedinUrl && (
+            <a
+              href={ensureUrlProtocol(personalInfo.linkedinUrl)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-sky-600 underline transition-colors cursor-pointer"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {personalInfo.linkedinUrl.replace(/^https?:\/\/(www\.)?/, "")}
+            </a>
+          )}
           {personalInfo.githubUrl && <span>•</span>}
-          {personalInfo.githubUrl && <span>{personalInfo.githubUrl}</span>}
+          {personalInfo.githubUrl && (
+            <a
+              href={ensureUrlProtocol(personalInfo.githubUrl)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-sky-600 underline transition-colors cursor-pointer"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {personalInfo.githubUrl.replace(/^https?:\/\/(www\.)?/, "")}
+            </a>
+          )}
         </div>
         {personalInfo.summary && (
           <p className="mt-2 text-[12px] text-slate-600 text-center max-w-xl mx-auto italic">
@@ -53,7 +85,7 @@ export function ClassicAts({ data }: TemplateProps) {
           </h2>
           <div className="space-y-2.5">
             {education.map((edu) => {
-              const bullets = getBulletTexts(edu.bulletPoints);
+              const bullets = getBulletTexts(edu.bulletPoints).filter((b) => Boolean(b && b.trim()));
               return (
                 <div key={edu.id}>
                   <div className="flex justify-between items-baseline font-semibold text-slate-900">
@@ -68,7 +100,7 @@ export function ClassicAts({ data }: TemplateProps) {
                       {edu.gpa ? ` — GPA: ${edu.gpa}` : ""}
                     </span>
                     <span className="text-[11px] not-italic text-slate-600">
-                      {edu.startDate} – {edu.isCurrent ? "Present" : edu.endDate}
+                      {formatDateRange(edu.startDate, edu.isCurrent ? "Present" : edu.endDate)}
                     </span>
                   </div>
                   {bullets.length > 0 && (
@@ -95,7 +127,7 @@ export function ClassicAts({ data }: TemplateProps) {
           </h2>
           <div className="space-y-3">
             {experience.map((exp) => {
-              const bullets = getBulletTexts(exp.bulletPoints);
+              const bullets = getBulletTexts(exp.bulletPoints).filter((b) => Boolean(b && b.trim()));
               return (
                 <div key={exp.id}>
                   <div className="flex justify-between items-baseline font-semibold text-slate-900">
@@ -107,9 +139,14 @@ export function ClassicAts({ data }: TemplateProps) {
                   <div className="flex justify-between items-baseline italic text-slate-800 text-[12px]">
                     <span>{exp.title || (exp as any).role}</span>
                     <span className="text-[11px] not-italic text-slate-600">
-                      {exp.startDate} – {exp.isCurrent ? "Present" : exp.endDate}
+                      {formatDateRange(exp.startDate, exp.isCurrent ? "Present" : exp.endDate)}
                     </span>
                   </div>
+                  {exp.description && exp.description.trim() && (
+                    <p className="mt-1 text-slate-700 text-[12px] leading-relaxed text-justify">
+                      <FormattedText text={exp.description} />
+                    </p>
+                  )}
                   {bullets.length > 0 && (
                     <ul className="list-disc ml-5 mt-1 space-y-0.5 text-slate-700 text-[12px]">
                       {bullets.map((bp, i) => (
@@ -134,7 +171,7 @@ export function ClassicAts({ data }: TemplateProps) {
           </h2>
           <div className="space-y-3">
             {projects.map((proj) => {
-              const bullets = getBulletTexts(proj.bulletPoints);
+              const bullets = getBulletTexts(proj.bulletPoints).filter((b) => Boolean(b && b.trim()));
               const techList = proj.techStack && proj.techStack.length > 0
                 ? proj.techStack
                 : proj.subtitle ? proj.subtitle.split(",").map((s) => s.trim()).filter(Boolean) : [];
@@ -150,13 +187,26 @@ export function ClassicAts({ data }: TemplateProps) {
                       )}
                     </span>
                     <span className="text-[11px] text-slate-600">
-                      {proj.startDate && proj.endDate ? `${proj.startDate} – ${proj.endDate}` : ""}
+                      {formatDateRange(proj.startDate, proj.endDate)}
                     </span>
                   </div>
                   {(proj.url || (proj as any).linkUrl) && (
                     <div className="text-[11px] text-slate-600">
-                      {proj.url || (proj as any).linkUrl}
+                      <a
+                        href={ensureUrlProtocol(proj.url || (proj as any).linkUrl)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sky-600 hover:text-sky-700 underline transition-colors cursor-pointer"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {proj.url || (proj as any).linkUrl}
+                      </a>
                     </div>
+                  )}
+                  {proj.description && proj.description.trim() && (
+                    <p className="mt-1 text-slate-700 text-[12px] leading-relaxed text-justify">
+                      <FormattedText text={proj.description} />
+                    </p>
                   )}
                   {bullets.length > 0 && (
                     <ul className="list-disc ml-5 mt-1 space-y-0.5 text-slate-700 text-[12px]">
@@ -203,26 +253,52 @@ export function ClassicAts({ data }: TemplateProps) {
           </h2>
           <div className="space-y-3">
             {sec.items.map((item) => {
-              const bullets = getBulletTexts(item.bulletPoints);
+              const bullets = getBulletTexts(item.bulletPoints).filter((b) => Boolean(b && b.trim()));
+              const dateStr = formatDateRange(item.startDate, item.isCurrent ? "Present" : item.endDate);
               return (
                 <div key={item.id}>
                   <div className="flex justify-between items-baseline font-semibold text-slate-900">
                     <span>{item.title}</span>
                     {(item.location || item.url) && (
-                      <span className="text-[12px] font-normal text-slate-600">
-                        {item.location || item.url}
+                      <span className="text-[12px] font-normal text-slate-600 flex items-baseline gap-0">
+                        {(Array.from(new Set([item.location, item.url].filter(Boolean))) as string[]).map((val, i, arr) => {
+                          const isUrl = /^https?:\/\//i.test(val) || /^www\./i.test(val);
+                          return (
+                            <span key={i}>
+                              {isUrl ? (
+                                <a
+                                  href={ensureUrlProtocol(val)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-sky-600 hover:text-sky-700 underline transition-colors cursor-pointer"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {val}
+                                </a>
+                              ) : (
+                                val
+                              )}
+                              {i < arr.length - 1 && <span className="mx-2 text-slate-400">|</span>}
+                            </span>
+                          );
+                        })}
                       </span>
                     )}
                   </div>
-                  {item.subtitle && (
+                  {(item.subtitle || dateStr) && (
                     <div className="flex justify-between items-baseline italic text-slate-800 text-[12px]">
-                      <span>{item.subtitle}</span>
-                      {(item.startDate || item.endDate) && (
+                      <span>{item.subtitle || ""}</span>
+                      {dateStr && (
                         <span className="text-[11px] not-italic text-slate-600">
-                          {item.startDate} {item.endDate ? `– ${item.isCurrent ? "Present" : item.endDate}` : ""}
+                          {dateStr}
                         </span>
                       )}
                     </div>
+                  )}
+                  {item.description && item.description.trim() && (
+                    <p className="mt-1 text-slate-700 text-[12px] leading-relaxed text-justify">
+                      <FormattedText text={item.description} />
+                    </p>
                   )}
                   {bullets.length > 0 && (
                     <ul className="list-disc ml-5 mt-1 space-y-0.5 text-slate-700 text-[12px]">

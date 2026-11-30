@@ -1,0 +1,14 @@
+Service / Resource,Configuration Summary,Base Month (500/wk),Peak Month (3000/wk)
+VPC NAT Gateway,1 NAT Gateway (nat-1a) + Data Processing,$33.50 ,$35.00 
+AWS Fargate: Backend,2 baseline tasks (0.5 vCPU 1 GB) -> Scales to 4-6 tasks,$18.00 ,$27.00 
+AWS Fargate: Frontend,2 baseline tasks (0.5 vCPU 1 GB) -> Scales to 4 tasks,$18.00 ,$27.00 
+Application Load Balancer,1 ALB ($0.0225/hr) + LCU hours,$18.50 ,$22.00 
+Amazon RDS MySQL,db.t4g.micro instance + 20 GB gp3 storage,$14.80 ,$15.50 
+Amazon S3 Storage,PDF exports & templates (Storage + GET/PUT requests),$0.20 ,$0.80 
+Amazon CloudFront CDN,Edge CDN data egress + default SSL certificate,$0.00 ,$1.50 
+AWS KMS (CMK),1 Customer Managed Key + cryptographic operations,$1.05 ,$1.20 
+AWS Secrets Manager,1 Secret (careerprepster/production/secrets),$0.45 ,$0.45 
+Amazon CloudWatch + SNS,4 Metric Alarms + 14-day log retention + Email SNS,$0.00 ,$1.00 
+DNS & Custom Domains,AWS Default Domains (*.cloudfront.net + ALB DNS),$0.00 ,$0.00 
+AI Inference (Groq / Gemini),Free Tier (Groq Llama-3.3-70B + Gemini Flash fallback),$0.00 ,$0.00 
+TOTAL ESTIMATED SPEND,All Resources Combined,$104.50 ,$131.45 

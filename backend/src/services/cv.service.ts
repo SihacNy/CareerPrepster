@@ -122,6 +122,7 @@ export class CvService {
               create: (sec.items || []).map((item, iIdx) => ({
                 title: item.title ?? '',
                 subtitle: item.subtitle ?? null,
+                description: item.description ?? null,
                 location: item.location ?? null,
                 startDate: item.startDate ?? null,
                 endDate: item.endDate ?? null,
@@ -221,15 +222,21 @@ export class CvService {
             },
           },
           sections: {
+            orderBy: { orderIndex: 'asc' },
             include: {
               items: {
+                orderBy: { orderIndex: 'asc' },
                 include: {
-                  bulletPoints: true,
+                  bulletPoints: {
+                    orderBy: { orderIndex: 'asc' },
+                  },
                 },
               },
             },
           },
-          skillGroups: true,
+          skillGroups: {
+            orderBy: { orderIndex: 'asc' },
+          },
         },
       });
 
@@ -457,6 +464,7 @@ export class CvService {
                   data: {
                     title: item.title,
                     subtitle: item.subtitle,
+                    description: item.description ?? null,
                     location: item.location,
                     startDate: item.startDate,
                     endDate: item.endDate,
@@ -471,6 +479,7 @@ export class CvService {
                     sectionId,
                     title: item.title,
                     subtitle: item.subtitle,
+                    description: item.description ?? null,
                     location: item.location,
                     startDate: item.startDate,
                     endDate: item.endDate,

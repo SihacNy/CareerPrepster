@@ -92,6 +92,7 @@ interface CVContextType {
   updateSectionItems: (sectionTypeOrId: SectionType | string, items: CVItem[]) => void;
   updateSkillGroups: (groups: SkillGroup[]) => void;
   addCustomSection: (title: string) => void;
+  moveCustomSection: (sectionId: string, direction: "up" | "down") => void;
   addSection: (sectionType: SectionType, customTitle?: string) => void;
   updateSectionTitle: (sectionId: string, title: string) => void;
   removeSection: (sectionTypeOrId: string) => void;
@@ -380,46 +381,102 @@ export function CVProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addCustomSection = (title: string) => {
-    setCVData((prev) => ({
-      ...prev,
-      sections: [
-        ...prev.sections,
-        {
-          id: `sec-custom-${Date.now()}`,
-          sectionType: "CUSTOM",
-          title: title || "Additional Section",
-          orderIndex: prev.sections.length,
-          isVisible: true,
-          items: [
-            {
-              id: `item-${Date.now()}`,
-              title: "",
-              subtitle: "",
-              location: "",
-              startDate: "",
-              endDate: "",
-              isCurrent: false,
-              orderIndex: 0,
-              bulletPoints: [
-                {
-                  id: `bp-${Date.now()}`,
-                  text: "",
-                  framework: "STANDARD",
-                },
-              ],
-            },
-          ],
-        },
-      ],
-      updatedAt: new Date().toISOString(),
-    }));
+    const isReferences = (title || "").toLowerCase().includes("reference");
+    setCVData((prev) => {
+      const newSec: CVSection = {
+        id: `sec-custom-${Date.now()}`,
+        sectionType: "CUSTOM",
+        title: title || "Additional Section",
+        orderIndex: (prev.sections || []).length,
+        isVisible: true,
+        items: [
+          {
+            id: `item-${Date.now()}`,
+            title: "",
+            subtitle: "",
+            location: "",
+            startDate: "",
+            endDate: "",
+            isCurrent: false,
+            orderIndex: 0,
+            bulletPoints: isReferences
+              ? []
+              : [
+                  {
+                    id: `bp-${Date.now()}`,
+                    text: "",
+                    framework: "STANDARD",
+                  },
+                ],
+          },
+        ],
+      };
+
+      let nextSections = [...(prev.sections || [])];
+      if (isReferences) {
+        nextSections.push(newSec);
+      } else {
+        // If a References section already exists, insert before it so References remains at bottom
+        const refIdx = nextSections.findIndex((s) =>
+          (s.title || "").toLowerCase().includes("reference")
+        );
+        if (refIdx >= 0) {
+          nextSections.splice(refIdx, 0, newSec);
+        } else {
+          nextSections.push(newSec);
+        }
+      }
+
+      nextSections = nextSections.map((s, idx) => ({ ...s, orderIndex: idx }));
+
+      return {
+        ...prev,
+        sections: nextSections,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  };
+
+  const moveCustomSection = (sectionId: string, direction: "up" | "down") => {
+    setCVData((prev) => {
+      const sections = [...(prev.sections || [])];
+      const customIndices = sections
+        .map((s, idx) => (s.sectionType === "CUSTOM" ? idx : -1))
+        .filter((idx) => idx !== -1);
+
+      const currentIdx = sections.findIndex((s) => s.id === sectionId);
+      if (currentIdx === -1) return prev;
+
+      const posInCustom = customIndices.indexOf(currentIdx);
+      if (posInCustom === -1) return prev;
+
+      const targetPos = direction === "up" ? posInCustom - 1 : posInCustom + 1;
+      if (targetPos < 0 || targetPos >= customIndices.length) return prev;
+
+      const targetIdx = customIndices[targetPos];
+
+      // Swap the two sections
+      const temp = sections[currentIdx];
+      sections[currentIdx] = sections[targetIdx];
+      sections[targetIdx] = temp;
+
+      // Re-index all orderIndex sequentially
+      const reindexed = sections.map((s, idx) => ({ ...s, orderIndex: idx }));
+      return {
+        ...prev,
+        sections: reindexed,
+        updatedAt: new Date().toISOString(),
+      };
+    });
   };
 
   const removeSection = (sectionTypeOrId: string) => {
     setCVData((prev) => {
-      const remainingSections = (prev.sections || []).filter(
-        (s) => s.id !== sectionTypeOrId && s.sectionType !== sectionTypeOrId
-      );
+      const remainingSections = (prev.sections || [])
+        .filter(
+          (s) => s.id !== sectionTypeOrId && s.sectionType !== sectionTypeOrId
+        )
+        .map((s, idx) => ({ ...s, orderIndex: idx }));
       const isSkills = sectionTypeOrId === "SKILLS" || sectionTypeOrId === "sec-skills";
       return {
         ...prev,
@@ -485,9 +542,20 @@ export function CVProvider({ children }: { children: React.ReactNode }) {
         items: [defaultItem],
       };
 
+      let nextSections = [...existingSections];
+      const refIdx = nextSections.findIndex((s) =>
+        (s.title || "").toLowerCase().includes("reference")
+      );
+      if (refIdx >= 0) {
+        nextSections.splice(refIdx, 0, newSection);
+      } else {
+        nextSections.push(newSection);
+      }
+      nextSections = nextSections.map((s, idx) => ({ ...s, orderIndex: idx }));
+
       return {
         ...prev,
-        sections: [...existingSections, newSection],
+        sections: nextSections,
         updatedAt: new Date().toISOString(),
       };
     });
@@ -749,6 +817,7 @@ export function CVProvider({ children }: { children: React.ReactNode }) {
         updateSectionItems,
         updateSkillGroups,
         addCustomSection,
+        moveCustomSection,
         addSection,
         updateSectionTitle,
         removeSection,

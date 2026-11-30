@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Briefcase, Plus, Trash2, ChevronDown, Pencil } from "lucide-react";
+import { Briefcase, Plus, Trash2, ChevronDown, Pencil, Sparkles } from "lucide-react";
 import { useCV } from "@/lib/store";
 import { CVItem, getSectionItems, getBulletTexts, createBulletPoints } from "@/types/cv";
 import { RichBulletEditor } from "../RichBulletEditor";
+import { RichDescriptionInput } from "../RichDescriptionInput";
 import { DateRangePicker } from "../DateRangePicker";
 import { buildValidationMap } from "@/lib/cvValidation";
 import {
@@ -289,6 +290,27 @@ export function ExperienceSection({ onRefineBullet, isOpen, onToggle, onRemove }
                           onEndDateChange={(val) => handleUpdateEntry(exp.id, "endDate", val)}
                           onIsCurrentChange={(isCurrent) => handleUpdateEntry(exp.id, "isCurrent", isCurrent)}
                           currentLabel="I currently work here"
+                        />
+                      </div>
+
+                      <div className="col-span-2">
+                        <RichDescriptionInput
+                          label="Role Overview / Summary"
+                          value={exp.description || ""}
+                          onChange={(val) => handleUpdateEntry(exp.id, "description", val)}
+                          placeholder="Brief 1-2 sentence overview of your primary responsibilities or team focus..."
+                          onRefineWithAI={
+                            onRefineBullet
+                              ? () => {
+                                  const textToRefine =
+                                    exp.description?.trim() ||
+                                    `Led core responsibilities as ${exp.title || "team member"} at ${exp.subtitle || "the organization"}, driving high-impact initiatives and scalable results.`;
+                                  onRefineBullet(textToRefine, (newText) => {
+                                    handleUpdateEntry(exp.id, "description", newText);
+                                  });
+                                }
+                              : undefined
+                          }
                         />
                       </div>
                     </div>

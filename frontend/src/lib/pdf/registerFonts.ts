@@ -51,6 +51,8 @@ export function registerPdfFonts() {
       ],
     });
 
+    Font.registerHyphenationCallback((word) => [word]);
+
     fontsRegistered = true;
   } catch (err) {
     console.warn("Failed to register fonts with @react-pdf/renderer:", err);

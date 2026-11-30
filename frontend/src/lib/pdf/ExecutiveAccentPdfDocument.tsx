@@ -1,9 +1,10 @@
 "use client";
 
 import React from "react";
-import { Document, Page, Text, View, Image, StyleSheet } from "@react-pdf/renderer";
+import { Document, Page, Text, View, Image, StyleSheet, Link } from "@react-pdf/renderer";
 import { CVData, getSectionItems, getBulletTexts } from "@/types/cv";
-import { stripMarkdown, sanitizePdfText } from "@/lib/formatText";
+import { stripMarkdown, sanitizePdfText, ensureUrlProtocol, formatDateRange } from "@/lib/formatText";
+import { PdfFormattedText } from "./PdfFormattedText";
 
 const styles = StyleSheet.create({
   page: {
@@ -22,36 +23,34 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   avatarContainer: {
-    width: 84,
-    height: 84,
+    width: 86,
+    height: 86,
     marginRight: 20,
-    position: "relative",
+    flexShrink: 0,
+  },
+  avatarCircle: {
+    width: 86,
+    height: 86,
+    borderRadius: 43,
+    borderWidth: 3.5,
+    overflow: "hidden",
+    backgroundColor: "#F8FAFC",
   },
   avatarImage: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
-  },
-  avatarBorderOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    width: 84,
-    height: 84,
-    borderRadius: 42,
-    borderWidth: 3.5,
+    width: "100%",
+    height: "100%",
   },
   avatarInitials: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
+    width: 86,
+    height: 86,
+    borderRadius: 43,
     borderWidth: 3.5,
     justifyContent: "center",
     alignItems: "center",
     backgroundColor: "#F8FAFC",
   },
   initialsText: {
-    fontSize: 20,
+    fontSize: 22,
     fontFamily: "Plus Jakarta Sans",
     fontWeight: 700,
   },
@@ -61,10 +60,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   nameWrapper: {
-    marginBottom: 2,
+    marginBottom: 1,
   },
   fullName: {
-    fontSize: 20,
+    fontSize: 22,
     fontFamily: "Plus Jakarta Sans",
     fontWeight: 800,
     textTransform: "uppercase",
@@ -72,7 +71,7 @@ const styles = StyleSheet.create({
     lineHeight: 1.15,
   },
   roleWrapper: {
-    marginBottom: 3,
+    marginBottom: 2,
   },
   targetRole: {
     fontSize: 9.5,
@@ -85,21 +84,35 @@ const styles = StyleSheet.create({
   },
   dividerRule: {
     width: "100%",
-    height: 1.5,
-    marginBottom: 4,
+    height: 1.75,
+    marginTop: 4,
+    marginBottom: 9,
   },
-  contactRow: {
+  contactContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+  },
+  contactItem: {
+    fontFamily: "Plus Jakarta Sans",
+    fontWeight: 500,
     fontSize: 8.25,
+    color: "#475569",
+    marginBottom: 3,
+  },
+  contactPipe: {
     fontFamily: "Plus Jakarta Sans",
     fontWeight: 400,
-    color: "#475569",
-    lineHeight: 1.3,
+    fontSize: 8.25,
+    color: "#94A3B8",
+    marginHorizontal: 5.5,
+    marginBottom: 3,
   },
   sectionTitleRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 9,
-    marginBottom: 10,
+    marginTop: 8,
+    marginBottom: 8,
   },
   sectionTitleText: {
     fontFamily: "Plus Jakarta Sans",
@@ -107,7 +120,8 @@ const styles = StyleSheet.create({
     fontSize: 9.5,
     textTransform: "uppercase",
     letterSpacing: 0.6,
-    marginRight: 15,
+    color: "#1E293B",
+    marginRight: 12,
   },
   sectionTitleRule: {
     flex: 1,
@@ -156,6 +170,15 @@ const styles = StyleSheet.create({
     fontStyle: "italic",
     fontSize: 8.25,
   },
+  projectUrlText: {
+    fontFamily: "Plus Jakarta Sans",
+    fontWeight: 400,
+    fontSize: 7.75,
+    color: "#0284C7",
+    textDecoration: "underline",
+    marginTop: 1,
+    marginBottom: 2.5,
+  },
   bulletList: {
     marginLeft: 10,
     marginTop: 2,
@@ -199,7 +222,70 @@ const styles = StyleSheet.create({
     fontSize: 8.5,
     lineHeight: 1.35,
   },
+  twoColumnBulletContainer: {
+    flexDirection: "row",
+    marginLeft: 10,
+    marginTop: 2,
+    marginBottom: 3.5,
+  },
+  twoColumnBulletCol: {
+    flex: 1,
+    paddingRight: 8,
+  },
 });
+
+function PdfBulletList({
+  bullets,
+  sectionType,
+  styles,
+}: {
+  bullets: string[];
+  sectionType?: string;
+  styles: any;
+}) {
+  const validBullets = (bullets || []).filter((b) => typeof b === "string" && b.trim().length > 0);
+  if (validBullets.length === 0) return null;
+
+  const isTwoColumn = sectionType === "EDUCATION" && validBullets.length >= 4;
+
+  if (isTwoColumn) {
+    const mid = Math.ceil(validBullets.length / 2);
+    const left = validBullets.slice(0, mid);
+    const right = validBullets.slice(mid);
+
+    return (
+      <View style={styles.twoColumnBulletContainer}>
+        <View style={styles.twoColumnBulletCol}>
+          {left.map((bp, i) => (
+            <View key={i} style={styles.bulletItem}>
+              <Text style={styles.bulletDot}>•</Text>
+              <PdfFormattedText text={bp} style={styles.bulletText} />
+            </View>
+          ))}
+        </View>
+        <View style={styles.twoColumnBulletCol}>
+          {right.map((bp, i) => (
+            <View key={i + mid} style={styles.bulletItem}>
+              <Text style={styles.bulletDot}>•</Text>
+              <PdfFormattedText text={bp} style={styles.bulletText} />
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.bulletList}>
+      {validBullets.map((bp, i) => (
+        <View key={i} style={styles.bulletItem}>
+          <Text style={styles.bulletDot}>•</Text>
+          <PdfFormattedText text={bp} style={styles.bulletText} />
+        </View>
+      ))}
+    </View>
+  );
+}
 
 export function ExecutiveAccentPdfDocument({ data }: { data: CVData }) {
   const { personalInfo } = data;
@@ -226,16 +312,14 @@ export function ExecutiveAccentPdfDocument({ data }: { data: CVData }) {
       .toUpperCase()
     : "CV";
 
-  const contactString = [
-    personalInfo.email,
-    personalInfo.phone,
-    personalInfo.location,
-    personalInfo.linkedinUrl ? personalInfo.linkedinUrl.replace(/^https?:\/\/(www\.)?/, "") : "",
-    personalInfo.portfolioUrl ? personalInfo.portfolioUrl.replace(/^https?:\/\/(www\.)?/, "") : "",
-    personalInfo.githubUrl ? personalInfo.githubUrl.replace(/^https?:\/\/(www\.)?/, "") : "",
-  ]
-    .filter(Boolean)
-    .join("  |  ");
+  const contactEntries: { text: string; href?: string }[] = [
+    personalInfo.email ? { text: personalInfo.email, href: `mailto:${personalInfo.email}` } : null,
+    personalInfo.phone ? { text: personalInfo.phone, href: `tel:${personalInfo.phone}` } : null,
+    personalInfo.location ? { text: personalInfo.location } : null,
+    personalInfo.linkedinUrl ? { text: personalInfo.linkedinUrl.replace(/^https?:\/\/(www\.)?/, ""), href: ensureUrlProtocol(personalInfo.linkedinUrl) } : null,
+    personalInfo.portfolioUrl ? { text: personalInfo.portfolioUrl.replace(/^https?:\/\/(www\.)?/, ""), href: ensureUrlProtocol(personalInfo.portfolioUrl) } : null,
+    personalInfo.githubUrl ? { text: personalInfo.githubUrl.replace(/^https?:\/\/(www\.)?/, ""), href: ensureUrlProtocol(personalInfo.githubUrl) } : null,
+  ].filter(Boolean) as { text: string; href?: string }[];
 
   return (
     <Document title={`${personalInfo.fullName || "Resume"} - Executive CV`}>
@@ -244,10 +328,9 @@ export function ExecutiveAccentPdfDocument({ data }: { data: CVData }) {
         <View style={styles.headerRow}>
           <View style={styles.avatarContainer}>
             {photoUrl && typeof photoUrl === "string" && photoUrl.trim().length > 0 ? (
-              <View style={{ width: 84, height: 84, position: "relative" }}>
+              <View style={[styles.avatarCircle, { borderColor: accentColor }]}>
                 {/* eslint-disable-next-line jsx-a11y/alt-text */}
                 <Image src={photoUrl} style={styles.avatarImage} />
-                <View style={[styles.avatarBorderOverlay, { borderColor: accentColor }]} />
               </View>
             ) : (
               <View style={[styles.avatarInitials, { borderColor: accentColor }]}>
@@ -269,7 +352,30 @@ export function ExecutiveAccentPdfDocument({ data }: { data: CVData }) {
             ) : null}
             {/* Consistent Accent Color Divider Line */}
             <View style={[styles.dividerRule, { backgroundColor: accentColor }]} />
-            <Text style={styles.contactRow}>{contactString}</Text>
+            {contactEntries.length > 0 && (
+              <View style={styles.contactContainer}>
+                {contactEntries.map((item, idx) => (
+                  <React.Fragment key={idx}>
+                    {idx > 0 && <Text style={styles.contactPipe}>|</Text>}
+                    {item.href ? (
+                      <Link
+                        src={item.href}
+                        style={[styles.contactItem, { textDecoration: "none" }]}
+                      >
+                        {item.text}
+                      </Link>
+                    ) : (
+                      <Text
+                        style={styles.contactItem}
+                        hyphenationCallback={(word) => [word]}
+                      >
+                        {item.text}
+                      </Text>
+                    )}
+                  </React.Fragment>
+                ))}
+              </View>
+            )}
           </View>
         </View>
 
@@ -277,7 +383,7 @@ export function ExecutiveAccentPdfDocument({ data }: { data: CVData }) {
         {personalInfo.summary ? (
           <View style={{ marginBottom: 4 }}>
             <View style={styles.sectionTitleRow}>
-              <Text style={[styles.sectionTitleText, { color: accentColor }]}>
+              <Text style={styles.sectionTitleText}>
                 PROFILE SUMMARY
               </Text>
               <View style={[styles.sectionTitleRule, { backgroundColor: accentColor }]} />
@@ -290,30 +396,26 @@ export function ExecutiveAccentPdfDocument({ data }: { data: CVData }) {
         {education && education.length > 0 && (
           <View style={{ marginBottom: 4 }}>
             <View style={styles.sectionTitleRow}>
-              <Text style={[styles.sectionTitleText, { color: accentColor }]}>EDUCATION</Text>
+              <Text style={styles.sectionTitleText}>EDUCATION</Text>
               <View style={[styles.sectionTitleRule, { backgroundColor: accentColor }]} />
             </View>
             {education.map((edu) => {
               const bullets = getBulletTexts(edu.bulletPoints);
-              const dateStr = [edu.startDate, edu.isCurrent ? "PRESENT" : edu.endDate]
-                .filter(Boolean)
-                .join(" – ")
-                .toUpperCase();
+              const dateStr = formatDateRange(edu.startDate, edu.isCurrent ? "PRESENT" : edu.endDate).toUpperCase();
+              const institution = edu.subtitle || (edu as any).institution;
+              const degree = edu.title || (edu as any).degree;
+              const mainTitle = institution || degree || "";
+              const subTitle = institution && degree ? degree : "";
+
               return (
                 <View key={edu.id} style={{ marginBottom: 5.5 }}>
-                  <View style={styles.entryRow}>
+                  <View style={[styles.entryRow, subTitle ? { marginBottom: 1.5 } : {}]}>
                     <Text style={styles.entryTitle}>
-                      {edu.title || (edu as any).degree || edu.subtitle || (edu as any).institution}
-                      {(edu.title || (edu as any).degree) && (edu.subtitle || (edu as any).institution) ? (
-                        <>
-                          <Text style={styles.entrySeparator}>{"   |   "}</Text>
-                          <Text>{edu.subtitle || (edu as any).institution}</Text>
-                        </>
-                      ) : null}
+                      {mainTitle}
                       {edu.location ? (
                         <Text style={styles.entryLocation}>{`   (${edu.location})`}</Text>
                       ) : null}
-                      {edu.gpa ? (
+                      {!subTitle && edu.gpa ? (
                         <Text style={styles.entryLocation}>{`   •   GPA: ${edu.gpa}`}</Text>
                       ) : null}
                     </Text>
@@ -323,16 +425,17 @@ export function ExecutiveAccentPdfDocument({ data }: { data: CVData }) {
                       </Text>
                     ) : null}
                   </View>
-                  {bullets.length > 0 && (
-                    <View style={styles.bulletList}>
-                      {bullets.map((bp, i) => (
-                        <View key={i} style={styles.bulletItem}>
-                          <Text style={styles.bulletDot}>•</Text>
-                          <Text style={styles.bulletText}>{stripMarkdown(bp)}</Text>
-                        </View>
-                      ))}
+                  {subTitle ? (
+                    <View style={{ marginTop: 0.5, marginBottom: 2.5 }}>
+                      <Text style={styles.entrySubtitle}>
+                        {subTitle}
+                        {edu.gpa ? (
+                          <Text style={styles.entryLocation}>{`   •   GPA: ${edu.gpa}`}</Text>
+                        ) : null}
+                      </Text>
                     </View>
-                  )}
+                  ) : null}
+                  <PdfBulletList bullets={bullets} sectionType="EDUCATION" styles={styles} />
                 </View>
               );
             })}
@@ -343,28 +446,24 @@ export function ExecutiveAccentPdfDocument({ data }: { data: CVData }) {
         {experience && experience.length > 0 && (
           <View style={{ marginBottom: 4 }}>
             <View style={styles.sectionTitleRow}>
-              <Text style={[styles.sectionTitleText, { color: accentColor }]}>
+              <Text style={styles.sectionTitleText}>
                 WORK EXPERIENCE
               </Text>
               <View style={[styles.sectionTitleRule, { backgroundColor: accentColor }]} />
             </View>
             {experience.map((exp) => {
               const bullets = getBulletTexts(exp.bulletPoints);
-              const dateStr = [exp.startDate, exp.isCurrent ? "PRESENT" : exp.endDate]
-                .filter(Boolean)
-                .join(" – ")
-                .toUpperCase();
+              const dateStr = formatDateRange(exp.startDate, exp.isCurrent ? "PRESENT" : exp.endDate).toUpperCase();
+              const company = exp.subtitle || (exp as any).company;
+              const role = exp.title || (exp as any).role;
+              const mainTitle = company || role || "";
+              const subTitle = company && role ? role : "";
+
               return (
                 <View key={exp.id} style={{ marginBottom: 5.5 }}>
                   <View style={styles.entryRow}>
                     <Text style={styles.entryTitle}>
-                      {exp.title || (exp as any).role}
-                      {(exp.subtitle || (exp as any).company) ? (
-                        <>
-                          <Text style={styles.entrySeparator}>{"   |   "}</Text>
-                          <Text>{exp.subtitle || (exp as any).company}</Text>
-                        </>
-                      ) : null}
+                      {mainTitle}
                       {exp.location ? (
                         <Text style={styles.entryLocation}>{`   (${exp.location})`}</Text>
                       ) : null}
@@ -375,16 +474,18 @@ export function ExecutiveAccentPdfDocument({ data }: { data: CVData }) {
                       </Text>
                     ) : null}
                   </View>
-                  {bullets.length > 0 && (
-                    <View style={styles.bulletList}>
-                      {bullets.map((bp, i) => (
-                        <View key={i} style={styles.bulletItem}>
-                          <Text style={styles.bulletDot}>•</Text>
-                          <Text style={styles.bulletText}>{stripMarkdown(bp)}</Text>
-                        </View>
-                      ))}
+                  {subTitle ? (
+                    <View style={{ marginTop: 0.5, marginBottom: 2.5 }}>
+                      <Text style={styles.entrySubtitle}>{subTitle}</Text>
                     </View>
-                  )}
+                  ) : null}
+                  {exp.description ? (
+                    <PdfFormattedText
+                      text={exp.description}
+                      style={[styles.summaryText, { marginTop: 2, marginBottom: 2 }]}
+                    />
+                  ) : null}
+                  <PdfBulletList bullets={bullets} sectionType="EXPERIENCE" styles={styles} />
                 </View>
               );
             })}
@@ -395,34 +496,19 @@ export function ExecutiveAccentPdfDocument({ data }: { data: CVData }) {
         {projects && projects.length > 0 && (
           <View style={{ marginBottom: 4 }}>
             <View style={styles.sectionTitleRow}>
-              <Text style={[styles.sectionTitleText, { color: accentColor }]}>
+              <Text style={styles.sectionTitleText}>
                 KEY PROJECTS
               </Text>
               <View style={[styles.sectionTitleRule, { backgroundColor: accentColor }]} />
             </View>
             {projects.map((proj) => {
               const bullets = getBulletTexts(proj.bulletPoints);
-              const dateStr = [proj.startDate, proj.endDate]
-                .filter(Boolean)
-                .join(" – ")
-                .toUpperCase();
-              const techList =
-                proj.techStack && proj.techStack.length > 0
-                  ? proj.techStack
-                  : proj.subtitle
-                    ? proj.subtitle.split(",").map((s) => s.trim()).filter(Boolean)
-                    : [];
+              const dateStr = formatDateRange(proj.startDate, proj.endDate).toUpperCase();
               return (
                 <View key={proj.id} style={{ marginBottom: 5.5 }}>
                   <View style={styles.entryRow}>
                     <Text style={styles.entryTitle}>
                       {proj.title || (proj as any).name}
-                      {techList.length > 0 ? (
-                        <>
-                          <Text style={styles.entrySeparator}>{"   |   "}</Text>
-                          <Text style={styles.entryLocation}>{techList.join(", ")}</Text>
-                        </>
-                      ) : null}
                     </Text>
                     {dateStr ? (
                       <Text style={[styles.entryDate, { color: accentColor }]}>
@@ -430,16 +516,21 @@ export function ExecutiveAccentPdfDocument({ data }: { data: CVData }) {
                       </Text>
                     ) : null}
                   </View>
-                  {bullets.length > 0 && (
-                    <View style={styles.bulletList}>
-                      {bullets.map((bp, i) => (
-                        <View key={i} style={styles.bulletItem}>
-                          <Text style={styles.bulletDot}>•</Text>
-                          <Text style={styles.bulletText}>{stripMarkdown(bp)}</Text>
-                        </View>
-                      ))}
-                    </View>
-                  )}
+                  {(proj.url || (proj as any).linkUrl) ? (
+                    <Link
+                      src={ensureUrlProtocol(proj.url || (proj as any).linkUrl)}
+                      style={styles.projectUrlText}
+                    >
+                      {proj.url || (proj as any).linkUrl}
+                    </Link>
+                  ) : null}
+                  {proj.description ? (
+                    <PdfFormattedText
+                      text={proj.description}
+                      style={[styles.summaryText, { marginTop: 2, marginBottom: 2 }]}
+                    />
+                  ) : null}
+                  <PdfBulletList bullets={bullets} sectionType="PROJECTS" styles={styles} />
                 </View>
               );
             })}
@@ -450,7 +541,7 @@ export function ExecutiveAccentPdfDocument({ data }: { data: CVData }) {
         {skillGroups && skillGroups.length > 0 && (
           <View style={{ marginBottom: 4 }}>
             <View style={styles.sectionTitleRow}>
-              <Text style={[styles.sectionTitleText, { color: accentColor }]}>
+              <Text style={styles.sectionTitleText}>
                 SKILLS &amp; EXPERTISE
               </Text>
               <View style={[styles.sectionTitleRule, { backgroundColor: accentColor }]} />
@@ -475,17 +566,16 @@ export function ExecutiveAccentPdfDocument({ data }: { data: CVData }) {
         {customSections.map((sec) => (
           <View key={sec.id} style={{ marginBottom: 4 }}>
             <View style={styles.sectionTitleRow}>
-              <Text style={[styles.sectionTitleText, { color: accentColor }]}>
+              <Text style={styles.sectionTitleText}>
                 {(sec.title || sec.customTitle || "CUSTOM SECTION").toUpperCase()}
               </Text>
               <View style={[styles.sectionTitleRule, { backgroundColor: accentColor }]} />
             </View>
             {(sec.items || []).map((item) => {
               const bullets = getBulletTexts(item.bulletPoints);
-              const dateStr = [item.startDate, item.isCurrent ? "PRESENT" : item.endDate]
-                .filter(Boolean)
-                .join(" – ")
-                .toUpperCase();
+              const dateStr = formatDateRange(item.startDate, item.isCurrent ? "PRESENT" : item.endDate).toUpperCase();
+              const contactInfoParts = Array.from(new Set([item.location, item.url].filter(Boolean))) as string[];
+              const hasContactInfo = contactInfoParts.length > 0;
               return (
                 <View key={item.id} style={{ marginBottom: 3 }}>
                   <View style={styles.entryRow}>
@@ -494,23 +584,57 @@ export function ExecutiveAccentPdfDocument({ data }: { data: CVData }) {
                       <Text style={[styles.entryDate, { color: accentColor }]}>
                         {dateStr}
                       </Text>
+                    ) : hasContactInfo ? (
+                      <View style={{ flexDirection: "row", alignItems: "center" }}>
+                        {contactInfoParts.map((part, pIdx) => {
+                          const isUrl = /^https?:\/\//i.test(part) || /^www\./i.test(part);
+                          return (
+                            <React.Fragment key={pIdx}>
+                              {pIdx > 0 && <Text style={styles.entryLocation}>   |   </Text>}
+                              {isUrl ? (
+                                <Link src={ensureUrlProtocol(part)} style={[styles.entryLocation, { color: "#0284C7", textDecoration: "underline" }]}>
+                                  {part}
+                                </Link>
+                              ) : (
+                                <Text style={styles.entryLocation}>{part}</Text>
+                              )}
+                            </React.Fragment>
+                          );
+                        })}
+                      </View>
                     ) : null}
                   </View>
                   {item.subtitle ? (
-                    <Text style={{ fontSize: 7.5, color: "#64748B" }}>
+                    <Text style={{ fontSize: 7.75, color: "#475569", marginTop: 0.5, fontStyle: "italic" }}>
                       {item.subtitle}
                     </Text>
                   ) : null}
-                  {bullets.length > 0 && (
-                    <View style={styles.bulletList}>
-                      {bullets.map((bp, i) => (
-                        <View key={i} style={styles.bulletItem}>
-                          <Text style={styles.bulletDot}>•</Text>
-                          <Text style={styles.bulletText}>{stripMarkdown(bp)}</Text>
-                        </View>
-                      ))}
+                  {hasContactInfo && dateStr ? (
+                    <View style={{ flexDirection: "row", alignItems: "center", marginTop: 1 }}>
+                      {contactInfoParts.map((part, pIdx) => {
+                        const isUrl = /^https?:\/\//i.test(part) || /^www\./i.test(part);
+                        return (
+                          <React.Fragment key={pIdx}>
+                            {pIdx > 0 && <Text style={styles.entryLocation}>   |   </Text>}
+                            {isUrl ? (
+                              <Link src={ensureUrlProtocol(part)} style={[styles.entryLocation, { color: "#0284C7", textDecoration: "underline" }]}>
+                                {part}
+                              </Link>
+                            ) : (
+                              <Text style={styles.entryLocation}>{part}</Text>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
                     </View>
-                  )}
+                  ) : null}
+                  {item.description ? (
+                    <PdfFormattedText
+                      text={item.description}
+                      style={[styles.summaryText, { marginTop: 2, marginBottom: 2 }]}
+                    />
+                  ) : null}
+                  <PdfBulletList bullets={bullets} sectionType="CUSTOM" styles={styles} />
                 </View>
               );
             })}

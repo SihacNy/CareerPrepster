@@ -327,10 +327,10 @@ export function PersonalSection({
                       updatePersonalInfo("summary", newText);
                     });
                   }}
-                  className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold text-sky-700 bg-white hover:bg-sky-600 hover:text-white border border-sky-200 hover:border-sky-600 transition-colors shadow-2xs group cursor-pointer"
+                  className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold text-sky-700 bg-white hover:bg-sky-600 hover:text-white border border-sky-200 hover:border-sky-600 transition-colors shadow-2xs cursor-pointer"
                   title="Refine bio / objective with AI"
                 >
-                  <Sparkles className="w-3.5 h-3.5 mr-1 text-sky-600 group-hover:text-white transition-colors" />
+                  <Sparkles className="w-3.5 h-3.5 mr-1" />
                   <span>Refine with AI</span>
                 </button>
               )}

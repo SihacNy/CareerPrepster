@@ -16,11 +16,25 @@ import { errorHandler } from './middlewares/errorHandler.js';
 
 const app = express();
 
+// Trust Railway / reverse proxy headers (X-Forwarded-Proto, X-Forwarded-For)
+app.set('trust proxy', 1);
+
+const allowedOrigins = env.CLIENT_URL.split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
 // Security & Parsing
 app.use(helmet());
 app.use(
   cors({
-    origin: env.CLIENT_URL,
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      const normalized = origin.replace(/\/+$/, '');
+      if (allowedOrigins.includes(normalized)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`Origin ${origin} not allowed by CORS`));
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
